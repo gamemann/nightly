@@ -17,6 +17,7 @@ import * as PR from '../lib/perf-run.mjs'
 import * as PG from '../lib/perf-gate.mjs'
 import * as PV from '../lib/perf-viz.mjs'
 import * as AS from '../lib/assets.mjs'
+import * as AV from '../lib/assets-verdict.mjs'
 import * as ASC from '../lib/assets-cli.mjs'
 import * as TH from '../lib/assets-thumbs.mjs'
 import * as PKR from '../lib/assets-packrules.mjs'
@@ -123,7 +124,9 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets scan [name...]                         list every asset of the enabled sources by scanning their directories (never overwrites audited rows)
   assets coverage [pack...] [--reclassify] [--json]   (--reclassify first applies the sources' kindRules to existing rows) recompute and show, per pack and kind, which of model/texture/sound/anim/icon/licence is ok, placeholder, stale or missing
   assets ingest <audit.json|-> [--require-token|--token-only]   load rsi_asset_audit.py output (schema rsi-assets/2); token = NIGHTLY_PERF_TOKEN
-  assets list [--pack P] [--kind K] [--game G] [--flag CODE] [--min-score N] [--max-score N] [--q TEXT] [--json]
+  assets list [--pack P] [--kind K] [--game G] [--flag CODE] [--min-score N] [--max-score N] [--verdict good|wrong|unverified] [--q TEXT] [--json]
+  assets verdict ID|pack/asset --file verdict.json | --state good|wrong|clear [--note T]   record a visual-judge verdict (wrong: score 0; none: unverified)
+  assets verdicts sync                     pull the newest review-item verdicts (nightly review verdict) into the asset rows
   assets show <id|pack/weapon_id|weapon_id> [--json]     model, textures, animations, sounds, flags, score
   assets refresh                                run rsi_asset_audit.py for every texture tier (setting rsiTiers), ingest and sync findings (tick does this every rsiRefreshHours)
   rsi board|sync|refresh                        the RSI board: findings per domain; sync = stale/duplicate/blocked pass (auto-closes non-owner stale items)
@@ -335,7 +338,9 @@ function cmdReview() {
     if (sub === 'verdict') {
         const v = pos.shift() ?? die('review verdict KEY WEAPON good|wrong|clear [--note ..]')
         const r = Rv.setVerdict(key, weapon, v === 'clear' ? '' : v, { note: opt.note ? String(opt.note) : '', by: opt.by ?? OWNER })
-        return out(r, () => `${key}/${r.weapon}: ${r.verdict || 'cleared'}`)
+        let judged = 0
+        try { judged = AV.syncReviews(db) } catch { /* no asset table yet: the next assets refresh syncs */ }
+        return out(r, () => `${key}/${r.weapon}: ${r.verdict || 'cleared'}${judged ? `  (${judged} asset rows rescored)` : ''}`)
     }
     die(`unknown review command "${sub}"`)
 }
@@ -730,15 +735,28 @@ function cmdAssets() {
         kickThumbs()
         return out(r, () => `ingested: ${r.added} added, ${r.updated} updated, ${r.skipped} skipped`)
     }
+    if (sub === 'verdict') {
+        const shown = AS.show(db, pos[0] ?? die('assets verdict <id|pack/weapon_id> --file verdict.json | --state good|wrong|clear'))
+        const row = db.prepare('SELECT id, kind, data, pack, weaponId FROM AssetWeapon WHERE id = ?').get(shown.id)
+        let r
+        try { AV.recordVerdict(db, row, { state: opt.state ? String(opt.state) : undefined, file: opt.file ? String(opt.file) : undefined, note: opt.note ? String(opt.note) : '', by: opt.by ? String(opt.by) : undefined }) } catch (e) { die(e.message) }
+        r = db.prepare('SELECT pack, weaponId, verdict, score, pass FROM AssetWeapon WHERE id = ?').get(row.id)
+        return out(r, () => `${r.pack}/${r.weaponId}: judge ${r.verdict || '-'}  score ${r.score} ${r.verdict === 'unverified' ? 'UNVERIFIED' : r.pass ? 'pass' : 'FAIL'}`)
+    }
+    if (sub === 'verdicts') {
+        const n = AV.syncReviews(db)
+        return out({ changed: n }, () => `${n} asset rows updated from review verdicts`)
+    }
     if (sub === 'list' || sub === 'ls') {
-        const rows = AS.list(db, { pack: opt.pack, kind: opt.kind, game: opt.game, flag: opt.flag, minScore: opt.minScore != null ? Number(opt.minScore) : undefined, maxScore: opt.maxScore != null ? Number(opt.maxScore) : undefined, q: opt.q })
-        return out(rows, () => rows.map((r) => `${String(r.id).padStart(4)}  ${r.pack.padEnd(22)} ${r.kind.padEnd(9)} ${r.weaponId.padEnd(26)} score ${String(r.score).padStart(3)} ${r.pass ? 'pass' : 'FAIL'}  tris ${String(r.tris).padStart(6)}  tex ${r.texCount}  anim ${r.animCount}  snd ${r.soundCount}  ${r.source}  ${r.flagCodes}`).join('\n') + `\n${rows.length} assets`)
+        const rows = AS.list(db, { verdict: opt.verdict ? String(opt.verdict) : undefined, pack: opt.pack, kind: opt.kind, game: opt.game, flag: opt.flag, minScore: opt.minScore != null ? Number(opt.minScore) : undefined, maxScore: opt.maxScore != null ? Number(opt.maxScore) : undefined, q: opt.q })
+        return out(rows, () => rows.map((r) => `${String(r.id).padStart(4)}  ${r.pack.padEnd(22)} ${r.kind.padEnd(9)} ${r.weaponId.padEnd(26)} score ${String(r.score).padStart(3)} ${r.verdict === 'unverified' ? 'UNVERIFIED' : r.pass ? 'pass' : 'FAIL'}  judge ${(r.verdict || '-').padEnd(10)} tris ${String(r.tris).padStart(6)}  tex ${r.texCount}  anim ${r.animCount}  snd ${r.soundCount}  ${r.source}  ${r.flagCodes}`).join('\n') + `\n${rows.length} assets`)
     }
     if (sub === 'show') {
         const r = AS.show(db, pos[0] ?? die('assets show <id|pack/weapon_id>'))
         const d = r.data
         return out(r, () => [
-            `${r.pack}/${r.weaponId}  (#${r.id}, ${r.source}${r.game ? ', games: ' + r.game : ''})  score ${r.score} ${r.pass ? 'pass' : 'FAIL'}  audited ${r.auditedAt || '-'}`,
+            `${r.pack}/${r.weaponId}  (#${r.id}, ${r.source}${r.game ? ', games: ' + r.game : ''})  score ${r.score} ${r.verdict === 'unverified' ? 'UNVERIFIED' : r.pass ? 'pass' : 'FAIL'}  audited ${r.auditedAt || '-'}`,
+            `judge: ${r.verdict || '(not a judged kind)'}${d.judge ? `  by ${d.judge.by || '?'} ${d.judge.at || ''} ${d.judge.note || ''}` : ''}${r.verdict === 'unverified' ? '  (no passing visual-judge verdict: nightly assets verdict / review verdict)' : ''}`,
             `model: ${d.model?.glb || '(none)'}  ${d.model?.tris} tris, ${d.model?.verts} verts, ${d.model?.materials} materials, bbox ${(d.model?.bbox ?? []).join(' x ')}`,
             `textures (${d.textures?.length ?? 0}):`, ...(d.textures ?? []).map((t) => `  ${t.name}  ${t.w}x${t.h} ${t.format} ${t.bytes} B  maps: ${(t.maps ?? []).join(',') || '-'}`),
             `animations (${d.animations?.length ?? 0}):`, ...(d.animations ?? []).map((a) => `  ${a.name}  ${a.length}s  ${a.tracks} tracks  ${(a.flags ?? []).join(',')}`),

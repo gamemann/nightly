@@ -8,7 +8,7 @@ import { offsetOf, likeEsc, paged, type PageQuery, type PageSpec, type Paged } f
 
 export type Tab = 'entities' | 'avatars' | 'models' | 'textures' | 'animations' | 'sounds' | 'maps' | 'libraries'
 export type AssetRow = {
-    id: number; pack: string; game: string; weaponId: string; display: string; group: string; groupKey: string; piece: boolean; pieces: number; worst: number; copies: number; uses: string[]; kind: string; source: string; score: number; pass: boolean; auditedAt: string
+    id: number; pack: string; game: string; weaponId: string; display: string; group: string; groupKey: string; piece: boolean; pieces: number; worst: number; copies: number; uses: string[]; kind: string; source: string; score: number; pass: boolean; verdict: string; auditedAt: string
     hasModel: boolean; tris: number; verts: number; materials: number; fileHash: string
     texCount: number; texMax: number; texBytes: number; texMaps: string[]
     animCount: number; animLen: number; soundCount: number; soundLen: number; soundBytes: number
@@ -91,7 +91,7 @@ export async function assetPage(q: PageQuery): Promise<Paged<AssetRow>> {
     const total = n((await db.$queryRawUnsafe<{ c: unknown }[]>(dedupe ? `SELECT COUNT(*) c FROM (SELECT 1 FROM AssetWeapon ${sql} GROUP BY ${DEDUPE_KEY})` : `SELECT COUNT(*) c FROM AssetWeapon ${sql}`, ...a))[0].c)
     const off = offsetOf(total, q)
     const col = SORT_SQL[q.sort] ?? 'score'
-    const cols = 'r.id, r.pack, r.game, r.weaponId, r.kind, r.source, r.score, r.pass, r.auditedAt, r.hasModel, r.tris, r.verts, r.materials, r.fileHash, r.texCount, r.texMax, r.texBytes, r.texMaps, r.animCount, r.animLen, r.soundCount, r.soundLen, r.soundBytes, json_extract(r.data,\'$.flags\') AS flags'
+    const cols = 'r.id, r.pack, r.game, r.weaponId, r.kind, r.source, r.score, r.pass, r.verdict, r.auditedAt, r.hasModel, r.tris, r.verts, r.materials, r.fileHash, r.texCount, r.texMax, r.texBytes, r.texMaps, r.animCount, r.animLen, r.soundCount, r.soundLen, r.soundBytes, json_extract(r.data,\'$.flags\') AS flags'
     const order = `ORDER BY ${col} ${q.dir === 'desc' ? 'DESC' : 'ASC'}, weaponId COLLATE NOCASE, r.id LIMIT ? OFFSET ?`
     const rows = await db.$queryRawUnsafe<Record<string, unknown>[]>(dedupe
         ? `SELECT ${cols}, g.copies, g.uses FROM AssetWeapon r JOIN (SELECT MIN(id) rid, COUNT(*) copies, group_concat(DISTINCT pack) uses FROM AssetWeapon ${sql} GROUP BY ${DEDUPE_KEY}) g ON r.id = g.rid ${order}`
@@ -100,7 +100,7 @@ export async function assetPage(q: PageQuery): Promise<Paged<AssetRow>> {
         let fl: { code: string; severity: string }[] = []
         try { fl = r.flags ? JSON.parse(String(r.flags)) : [] } catch { /* ignore */ }
         return {
-            id: n(r.id), pack: String(r.pack), game: String(r.game), weaponId: String(r.weaponId), ...asNames(String(r.pack), String(r.weaponId)), copies: n(r.copies), uses: String(r.uses ?? '').split(',').filter(Boolean).sort(), kind: String(r.kind), source: String(r.source), score: n(r.score), pass: n(r.pass) === 1, auditedAt: String(r.auditedAt),
+            id: n(r.id), pack: String(r.pack), game: String(r.game), weaponId: String(r.weaponId), ...asNames(String(r.pack), String(r.weaponId)), copies: n(r.copies), uses: String(r.uses ?? '').split(',').filter(Boolean).sort(), kind: String(r.kind), source: String(r.source), score: n(r.score), pass: n(r.pass) === 1, verdict: String(r.verdict ?? ''), auditedAt: String(r.auditedAt),
             hasModel: n(r.hasModel) === 1, tris: n(r.tris), verts: n(r.verts), materials: n(r.materials), fileHash: String(r.fileHash),
             texCount: n(r.texCount), texMax: n(r.texMax), texBytes: n(r.texBytes), texMaps: String(r.texMaps).split(',').filter(Boolean),
             animCount: n(r.animCount), animLen: n(r.animLen), soundCount: n(r.soundCount), soundLen: n(r.soundLen), soundBytes: n(r.soundBytes),
@@ -136,7 +136,7 @@ async function mapGroups(): Promise<MapGroup[]> {
         const key = `${pl.type}\u0000${pl.key}`
         let m = g.get(key)
         if (!m) {
-            m = { id: -(g.size + 1), pack, game: '', weaponId: pl.key, display: pl.label, group: '', groupKey: pl.key, piece: false, pieces: 0, worst: 100, copies: 1, uses: [], kind: pl.type, source: 'audit', score: 0, pass: false, auditedAt: '',
+            m = { id: -(g.size + 1), pack, game: '', weaponId: pl.key, display: pl.label, group: '', groupKey: pl.key, piece: false, pieces: 0, worst: 100, copies: 1, uses: [], kind: pl.type, source: 'audit', score: 0, pass: false, verdict: '', auditedAt: '',
                 hasModel: true, tris: 0, verts: 0, materials: 0, fileHash: '', texCount: 0, texMax: 0, texBytes: 0, texMaps: [], animCount: 0, animLen: 0, soundCount: 0, soundLen: 0, soundBytes: 0, flags: [], sum: 0, codes: new Set(), ids: new Set(), packs: new Set() }
             g.set(key, m)
         }
@@ -146,7 +146,7 @@ async function mapGroups(): Promise<MapGroup[]> {
         m.pieces++; m.sum += n(r.score); m.worst = Math.min(m.worst, n(r.score)); m.tris += n(r.tris); m.verts += n(r.verts); m.materials += n(r.materials); m.texCount += n(r.texCount); m.texBytes += n(r.texBytes)
         for (const c of String(r.flagCodes ?? '').split(' ').filter(Boolean)) m.codes.add(c)
     }
-    const out = [...g.values()].map(({ sum, codes, ids, packs, ...m }) => ({ ...m, score: Math.round(sum / m.pieces), uses: [...packs].sort(), copies: packs.size, pack: packs.size > 1 ? `${packs.size} packs` : [...packs][0], pass: m.worst >= 70, flags: [...codes].sort().map((code) => ({ code, severity: 'warn', tab: flagTab(code) })) }))
+    const out = [...g.values()].map(({ sum, codes, ids, packs, ...m }) => ({ ...m, score: Math.round(sum / m.pieces), uses: [...packs].sort(), copies: packs.size, pack: packs.size > 1 ? `${packs.size} packs` : [...packs][0], pass: m.worst >= 70, verdict: '', flags: [...codes].sort().map((code) => ({ code, severity: 'warn', tab: flagTab(code) })) }))
     mapCache = { at: Date.now(), rows: out }
     return out
 }

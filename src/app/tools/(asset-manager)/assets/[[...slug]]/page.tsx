@@ -56,7 +56,7 @@ export default async function AssetsPage({ params, searchParams }: { params: Pro
     })
     const d: DetailData = {
         attachments: mine.map((l) => link(l, l.attachment)), fits: fits.map((l) => link(l, l.parent)),
-        id: row.id, pack: row.pack, game: row.game, weaponId: row.weaponId, display: describe(row.pack, row.weaponId).name, kind: row.kind, tab: kindRow?.tab ?? "", source: row.source, score: row.score, pass: row.pass === 1, auditedAt: row.auditedAt,
+        id: row.id, pack: row.pack, game: row.game, weaponId: row.weaponId, display: describe(row.pack, row.weaponId).name, kind: row.kind, tab: kindRow?.tab ?? "", source: row.source, score: row.score, pass: row.pass === 1, verdict: row.verdict, auditedAt: row.auditedAt,
         hasModel: !!files?.glb, data: data as DetailData["data"],
     }
     return <AssetDetail d={d} reviews={reviews} />

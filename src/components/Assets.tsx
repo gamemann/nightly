@@ -1,4 +1,5 @@
 "use client"
+import { JudgeBadge } from "./JudgeBadge"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -142,7 +143,7 @@ export function Assets({ data, agg, kinds, sources, trend = [], packNames }: { d
         { key: "pack", label: "Pack", sortable: true, className: "text-dim", render: (r) => r.pack },
         { key: "game", label: "Games", sortable: true, className: "text-dim", render: (r) => <span title={r.uses.join(", ")}>{r.game || (r.uses.length > 3 ? `${r.uses.slice(0, 2).join(", ")} +${r.uses.length - 2}` : r.uses.join(", ")) || "-"}</span> },
         ...(placeTab && pieces ? TAB_COLS.models : TAB_COLS[tab === "entities" || tab === "avatars" ? "models" : tab]),
-        { key: "score", label: mapRows ? "Mean" : "Score", sortable: true, className: "tabular-nums", render: (r) => <span className={scoreCls(r.score)}>{r.score}</span> },
+        { key: "score", label: mapRows ? "Mean" : "Score", sortable: true, className: "tabular-nums", render: (r) => <><span className={scoreCls(r.score)}>{r.score}</span>{r.verdict && r.verdict !== "good" && <span className="ml-1"><JudgeBadge verdict={r.verdict} /></span>}</> },
         { key: "flags", label: "Flags", render: (r) => <>{r.flags.filter((f) => f.tab === flagScope(tab)).map((f) => <span key={f.code} className={`mr-1 rounded px-1 text-[10.5px] ${sevCls(f.severity)}`}>{f.code}</span>)}</> },
     ]
     if (!agg.total && !sources) return <FirstRun />

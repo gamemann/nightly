@@ -1,4 +1,5 @@
 "use client"
+import { JudgeBadge } from "./JudgeBadge"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { AssetViewer, type AnimState, type ClipRequest, type Mounted } from "./AssetViewer"
@@ -17,7 +18,7 @@ const listHref = (tab: string, f: Record<string, string>) => tab === "maps" ? `/
 export type AttachLink = { slot: string; pos: number[]; rot: number[]; scale: number[]; node: string; meta: Record<string, unknown>; other: { id: number; pack: string; weaponId: string; tris: number; hasModel: boolean } }
 export type DetailData = {
     attachments: AttachLink[]; fits: AttachLink[]
-    id: number; pack: string; game: string; weaponId: string; display: string; kind: string; tab: string; source: string; score: number; pass: boolean; auditedAt: string; hasModel: boolean
+    id: number; pack: string; game: string; weaponId: string; display: string; kind: string; tab: string; source: string; score: number; pass: boolean; verdict: string; auditedAt: string; hasModel: boolean
     data: {
         source_commit?: string; last_changed?: string
         model?: { glb?: string; viewer_glb?: string; tris?: number; verts?: number; materials?: number; meshes?: number; bbox?: number[]; primitive_meshes?: string[] }
@@ -135,7 +136,8 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
             <h1 className="text-[15px] font-semibold tracking-tight"><Link href={d.tab === "maps" ? "/tools/maps" : "/tools/assets"} className="hover:text-sky-300">{d.tab === "maps" ? "Maps" : "Assets"}</Link> <span className="text-muted">/</span> <Link href={listHref(d.tab, { pack: d.pack })} className="hover:text-sky-300">{d.pack}</Link> <span className="text-muted">/</span> <span title={d.weaponId}>{d.display}</span> <span className="font-mono text-[11px] font-normal text-muted">{d.weaponId}</span></h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
                 <span className={`text-[22px] font-semibold tabular-nums ${scoreCls(d.score)}`}>{d.score}</span>
-                <span className={`rounded px-1.5 ${d.pass ? "bg-emerald-400/15 text-emerald-300" : "bg-red-400/15 text-red-300"}`}>{d.pass ? "pass" : "fail"}</span>
+                <span className={`rounded px-1.5 ${d.verdict === "unverified" ? "bg-amber-400/15 text-amber-300" : d.pass ? "bg-emerald-400/15 text-emerald-300" : "bg-red-400/15 text-red-300"}`}>{d.verdict === "unverified" ? "unverified" : d.pass ? "pass" : "fail"}</span>
+                <JudgeBadge verdict={d.verdict} note={(d.data as { judge?: { note?: string } }).judge?.note} />
                 <Link href={listHref(d.tab, { pack: d.pack, kind: d.kind })} title={`all ${d.kind} assets in ${d.pack}`} className="rounded bg-hover px-1.5 text-dim hover:text-sky-300">{d.kind}</Link>
                 <span className="text-dim">games: {d.game ? d.game.split(",").map((g, i) => <span key={g}>{i > 0 && ","}<Link href={listHref(d.tab, { game: g.trim() })} className="hover:text-sky-300 hover:underline">{g.trim()}</Link></span>) : "-"}</span>
                 <span className="text-dim">{d.source === "audit" ? `audited ${d.auditedAt.slice(0, 16).replace("T", " ")}` : `listed from a directory scan ${d.auditedAt.slice(0, 10)} (no audit yet)`}</span>
