@@ -80,6 +80,18 @@ if stale:
         elif i["status"] in ("queue", "review") and i["kind"] in ("issue", "task") and fixed.search(i.get("body") or ""):
             print(f"FLAG item-open-fixed: {i['key']}: {i['status']}, body says the fix landed, untouched {age} days")
 PY
+# GPU queue: a heavy job or capture that has waited over GPU_WAIT_ALERT_S (gpu.sh queue check, default 900; 0 = off there)
+# files a FLAG here. It runs as the GPU user because only that user's /proc shows every agent's jobs (GPU_QUEUE_USER).
+# GPU_QUEUE_CHECK=0 skips it. Unreadable (gpu.sh missing, sudo refused) is a flag too, not silence.
+if [ "${GPU_QUEUE_CHECK:-1}" = 1 ]; then
+    GPU_SH=${GPU_SH:-/home/gamedev/godot/gs-bootstrap/tools/gpu.sh}
+    gq=$(timeout 120 sudo -n -u "${GPU_QUEUE_USER:-gamedev}" "$GPU_SH" queue check 2>&1); gqrc=$?
+    case $gqrc in
+        0) ;;
+        1) printf '%s\n' "$gq" | grep '^FLAG' >>"$tmp/out" ;;
+        *) echo "FLAG gpu-queue-unreadable: gpu.sh queue check exit $gqrc: $(printf '%s' "$gq" | head -c 200)" >>"$tmp/out" ;;
+    esac
+fi
 [ -s "$tmp/out" ] || { echo "summary: pipeline healthy"; exit 0; }
 cat "$tmp/out"; echo "summary: $(wc -l <"$tmp/out") flag(s)"
 if [ "${FILE:-0}" = 1 ]; then
