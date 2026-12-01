@@ -23,6 +23,7 @@ import * as TH from '../lib/assets-thumbs.mjs'
 import * as PKR from '../lib/assets-packrules.mjs'
 import * as RSI from '../lib/rsi.mjs'
 import * as RF from '../lib/rsi-flags.mjs'
+import * as RG from '../lib/rsi-group.mjs'
 import * as US from '../lib/usage-store.mjs'
 import * as UQ from '../lib/usage-query.mjs'
 import * as UC from '../lib/usage-ch.mjs'
@@ -37,7 +38,7 @@ import { LOC_HELP, runLocCommand, tickHook as locTick } from '../lib/loc.mjs'
 import { OPS_COMMANDS, OPS_HELP, runOpsCommand, tickHook as opsTick } from '../lib/ops-cli.mjs'
 
 const argv = process.argv.slice(2)
-const BOOL = new Set(['json', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'reclassify', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL])
+const BOOL = new Set(['json', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'reclassify', 'assets', 'flat', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL])
 
 const multi = {}
 function parse(args) {
@@ -131,7 +132,9 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets show <id|pack/weapon_id|weapon_id> [--json]     model, textures, animations, sounds, flags, score
   rsi ingest <audit.json|-> --tier T [--last]   one tier of an audit run made on another host (job rsi-audit.sh); --last ingests the rows and files the fix items
   assets refresh                                run rsi_asset_audit.py for every texture tier (setting rsiTiers), ingest and sync findings (tick does this every rsiRefreshHours)
-  rsi board|sync|refresh                        the RSI board: findings per domain; sync = stale/duplicate/blocked pass (auto-closes non-owner stale items)
+  rsi board [--domain D --code C --pack P --tier T --limit N] [--assets|--flat]   the RSI board grouped by root cause (domain, flag, pack) with asset counts; --assets lists the findings behind them; --flat = raw counts
+  rsi reconcile [--dry-run]                     close findings whose asset now passes the audit or is gone (history kept)
+  rsi sync|refresh                              sync = stale/duplicate/blocked pass (auto-closes non-owner stale items); refresh = audit + sync
   rsi flag list|set <match> [--domain D] [--action TEXT] [--label TEXT] [--sort N]|rm <match>   audit flag rules (regex over the flag code): board domain and next action
   assets thumbs [id...] [--force] [--missing] [--limit N] [--wait]   (re)generate the 128x96 webp thumbnails (textures downscaled, models rendered in software, cached beside the audit data, regenerated when the file hash changes); runs detached unless --wait
   assets history [--pack P] [--limit N] [--json]   audit trend: one row per pack per ingest (oldest first; the history keeps counts and average score per pack, not per kind)
@@ -715,7 +718,35 @@ function cmdRsi(forced) {
         return out(sum, () => `tier ${tier}: ${JSON.stringify(sum.tiers[tier])}${sum.ingested ? `; ingested ${sum.ingested.added} added, ${sum.ingested.updated} updated` : ''}${sum.made?.length ? `; fix items: ${sum.made.join(', ')}` : ''}`)
     }
     if (sub === 'sync') { RSI.ensure(db); const r = syncBlockers(db); return out(r, () => `blockers: ${r.found} found, ${r.closed} auto-closed`) }
-    if (sub === 'board') { const b = RSI.board(db); return out(b, () => b.map((d) => `${d.domain.padEnd(11)} ${String(d.open).padStart(4)} open  ${String(d.resolved).padStart(4)} resolved`).join('\n') || '(no findings: nightly assets refresh)') }
+    if (sub === 'reconcile') {
+        RSI.ensure(db)
+        const dry = !!opt.dryRun
+        const r = RG.reconcile(db, { dryRun: dry })
+        return out({ dryRun: dry, ...r }, () => `${dry ? 'dry run: would close' : 'closed'} ${r.passes} findings of passing assets and ${r.gone} of gone assets; open ${r.open} -> ${r.openAfter}${r.sample.length ? `\n  e.g. ${r.sample.join('\n       ')}` : ''}`)
+    }
+    if (sub === 'board') {
+        // Grouped by root cause first (domain + flag + pack, with the asset count); --assets lists the individual findings behind the matching causes.
+        const filter = { domain: opt.domain ?? '', code: opt.code ?? '', pack: opt.pack ?? '', tier: opt.tier ?? '' }
+        if (opt.assets) {
+            RSI.ensure(db)
+            const w = ["status = 'open'", "domain NOT IN ('process','maps','perf')"], a = []
+            for (const k of ['domain', 'code']) if (filter[k]) { w.push(`${k} = ?`); a.push(filter[k]) }
+            if (filter.pack) { w.push('substr(subject, 1, length(?) + 1) = ? || \'/\''); a.push(filter.pack, filter.pack) }
+            if (filter.tier) { w.push("(domain != 'textures' OR tier = ?)"); a.push(filter.tier) }
+            const rows = db.prepare(`SELECT domain, subject, code, tier, severity, afterScore FROM RsiFinding WHERE ${w.join(' AND ')} ORDER BY subject, code, tier LIMIT ?`).all(...a, Number(opt.limit ?? 200))
+            return out(rows, () => rows.map((r) => `${r.subject.padEnd(48)} ${r.code.padEnd(18)} ${(r.tier || '-').padEnd(7)} ${r.severity}`).join('\n') || '(no open findings match)')
+        }
+        if (opt.flat) { const b = RSI.board(db); return out(b, () => b.map((d) => `${d.domain.padEnd(11)} ${String(d.open).padStart(5)} open  ${String(d.resolved).padStart(5)} resolved`).join('\n') || '(no findings: nightly assets refresh)') }
+        const c = RSI.boardCauses(db, filter), b = RSI.board(db), limit = Number(opt.limit ?? 40)
+        return out({ domains: b, causes: c }, () => {
+            const L = b.map((d) => `${d.domain.padEnd(11)} ${String(d.causes).padStart(4)} causes  ${String(d.open).padStart(5)} open findings  ${String(d.resolved).padStart(5)} resolved`)
+            L.push('', `${'DOMAIN'.padEnd(11)} ${'CAUSE'.padEnd(18)} ${'PACK'.padEnd(22)} ${'ASSETS'.padStart(6)}  SEV    NEXT ACTION`)
+            for (const x of c.slice(0, limit)) L.push(`${x.domain.padEnd(11)} ${x.code.padEnd(18)} ${x.pack.padEnd(22)} ${String(x.assets).padStart(6)}  ${x.severity.padEnd(5)}  ${x.nextAction}`)
+            if (c.length > limit) L.push(`... ${c.length - limit} more causes (--limit N, --domain D, --code C, --pack P)`)
+            L.push('', 'Individual assets: nightly rsi board --assets --code CODE --pack PACK    Flat per-domain counts: --flat')
+            return L.join('\n')
+        })
+    }
     if (sub === 'flag' || sub === 'flags') {
         RSI.ensure(db)
         const act = pos.shift() ?? 'list'
@@ -727,7 +758,7 @@ function cmdRsi(forced) {
         if (act === 'rm') { const match = pos[0] ?? die('rsi flag rm <match-regex>'); const ok = RF.remove(db, match); return out({ removed: ok }, () => ok ? `removed: ${match}` : `no flag rule ${match}`) }
         die('rsi flag list|set|rm')
     }
-    die('rsi board|sync|refresh|ingest|flag')
+    die('rsi board|sync|refresh|reconcile|ingest|flag')
 }
 
 function cmdAssets() {

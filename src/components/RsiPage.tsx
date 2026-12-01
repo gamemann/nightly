@@ -3,7 +3,7 @@ import Link from "next/link"
 import { DataTable, type Column } from "./DataTable"
 import type { PageQuery } from "~/lib/paging"
 import { RSI_DOMAINS, TIERS } from "~/lib/rsiDomains"
-import type { RsiPageData, RsiRow } from "~/server/rsiPage"
+import type { RsiCause, RsiPageData, RsiRow } from "~/server/rsiPage"
 
 const sevCls = (s: string) => (s === "error" ? "bg-red-400/15 text-red-300" : s === "warn" ? "bg-amber-400/15 text-amber-300" : "bg-hover text-dim")
 const VERDICT_CLS: Record<string, string> = { pass: "text-emerald-300", unverified: "text-amber-300", fail: "text-red-300" }
@@ -24,9 +24,17 @@ const COLS: Column<RsiRow>[] = [
     { key: "trend", label: "Trend", sortable: true, render: (r) => <Trend r={r} /> },
     { key: "next", label: "Next action", className: "text-dim", render: (r) => r.nextAction },
 ]
+const CAUSE_COLS: Column<RsiCause>[] = [
+    { key: "domain", label: "Domain", sortable: true, className: "text-dim", render: (r) => r.domain },
+    { key: "code", label: "Cause", sortable: true, render: (r) => <span className={`rounded px-1.5 py-px text-[11px] ${sevCls(r.severity)}`}>{r.code}</span> },
+    { key: "pack", label: "Pack", sortable: true, render: (r) => r.pack },
+    { key: "assets", label: "Assets", sortable: true, className: "tabular-nums", render: (r) => <Link href={r.href} className="underline hover:no-underline">{r.assets} {r.assets === 1 ? "asset" : "assets"}</Link> },
+    { key: "severity", label: "Severity", sortable: true, render: (r) => r.severity },
+    { key: "next", label: "Next action", className: "text-dim", render: (r) => r.nextAction },
+]
 const opts = (xs: readonly string[]) => xs.map((value) => ({ value }))
 
-export function RsiPage({ d, q }: { d: RsiPageData; q: PageQuery }) {
+export function RsiPage({ d, q, cq }: { d: RsiPageData; q: PageQuery; cq: PageQuery }) {
     return (
         <div className="p-4">
             <h1 className="mb-3 text-lg font-semibold">RSI findings</h1>
@@ -39,9 +47,20 @@ export function RsiPage({ d, q }: { d: RsiPageData; q: PageQuery }) {
                 ))}
             </div>
             <p className="mb-2 text-[12px] text-dim">Texture findings are judged per video-settings tier; showing <b>{d.tier}</b> ({TIERS.map((t) => <Link key={t} href={`/tools/rsi?tier=${t}`} className="mr-1 underline">{t}</Link>)}).</p>
-            <DataTable cols={COLS} data={d.findings} rowKey={(r) => r.id} sort={q.sort} dir={q.dir} q={q.q} active={q.f} searchHint="Search subject, code, message"
-                empty="No findings: run nightly assets refresh."
-                filters={[{ key: "domain", label: "Domain", options: opts(RSI_DOMAINS) }, { key: "status", label: "Status", options: opts(["open", "resolved"]) }, { key: "verdict", label: "Verdict", options: opts(["fail", "unverified", "pass"]) }]} />
+            {d.view === "causes" ? (
+                <>
+                    <p className="mb-2 text-[12px] text-dim">Open findings grouped by root cause (flag and pack): each row is one cause, the asset count links to the individual assets. <Link href="/tools/rsi?view=assets" className="underline">All individual findings</Link></p>
+                    <DataTable cols={CAUSE_COLS} data={d.causes} rowKey={(r) => `${r.domain}|${r.code}|${r.pack}`} sort={cq.sort} dir={cq.dir} q={cq.q} ns="c" searchHint="Search cause or asset"
+                        empty="No open findings: run nightly assets refresh." />
+                </>
+            ) : (
+                <>
+                    <p className="mb-2 text-[12px] text-dim"><Link href="/tools/rsi" className="underline">Back to causes</Link>{q.f.code && <> | cause <b>{q.f.code}</b></>}{q.f.pack && <> in <b>{q.f.pack}</b></>}</p>
+                <DataTable cols={COLS} data={d.findings} rowKey={(r) => r.id} sort={q.sort} dir={q.dir} q={q.q} active={q.f} searchHint="Search subject, code, message"
+                    empty="No findings: run nightly assets refresh."
+                    filters={[{ key: "domain", label: "Domain", options: opts(RSI_DOMAINS) }, { key: "status", label: "Status", options: opts(["open", "resolved"]) }, { key: "verdict", label: "Verdict", options: opts(["fail", "unverified", "pass"]) }]} />
+                </>
+            )}
         </div>
     )
 }
