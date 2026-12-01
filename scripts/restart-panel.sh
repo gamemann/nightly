@@ -28,6 +28,11 @@ fi
 if [ "${#DOCKER[@]}" -gt 0 ] && "${DOCKER[@]}" inspect nightly-panel >/dev/null 2>&1; then
     COMPOSE=("${DOCKER[@]}" compose -f docker-compose.yml -f docker-compose.host.yml)
     if [ "${1:-}" = "--stop" ]; then "${COMPOSE[@]}" stop panel; exit 0; fi
+    # Recreating the container kills every run the panel spawned (they show as "Runner process died", 2026-12-01: 7 jobs).
+    # Refuse while a run is in progress; RESTART_FORCE=1 overrides.
+    if [ "${RESTART_FORCE:-0}" != 1 ] && [ "${1:-}" != "--stop" ] && command -v nightly >/dev/null && nightly run list 2>/dev/null | head -20 | grep -q ' running '; then
+        echo "restart-panel: scheduled runs are in progress (nightly run list); a restart would kill them. Wait, or RESTART_FORCE=1." >&2; exit 1
+    fi
     before="$("${DOCKER[@]}" inspect -f '{{.Image}}' nightly-panel)"
     "${COMPOSE[@]}" up -d --build --no-deps panel || { echo "restart-panel: docker compose build/up FAILED; the old panel is still running" >&2; exit 1; }
     after="$("${DOCKER[@]}" inspect -f '{{.Image}}' nightly-panel)"
