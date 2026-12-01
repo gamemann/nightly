@@ -127,7 +127,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets coverage [pack...] [--reclassify] [--json]   (--reclassify first applies the sources' kindRules to existing rows) recompute and show, per pack and kind, which of model/texture/sound/anim/icon/licence is ok, placeholder, stale or missing
   assets ingest <audit.json|-> [--require-token|--token-only]   load rsi_asset_audit.py output (schema rsi-assets/2); token = NIGHTLY_PERF_TOKEN
   assets list [--pack P] [--kind K] [--game G] [--flag CODE] [--min-score N] [--max-score N] [--verdict good|wrong|unverified] [--q TEXT] [--json]
-  assets verdict ID|pack/asset --file verdict.json | --state good|wrong|clear [--note T]   record a visual-judge verdict (wrong: score 0; none: unverified)
+  assets verdict ID|pack/asset --file verdict.json | --state good|wrong|clear [--note T]   (or --file alone: the file names its asset/assets/map/maps [+pack])  record a visual-judge verdict (wrong: score 0; none: unverified)
   assets verdicts sync                     pull the newest review-item verdicts (nightly review verdict) into the asset rows
   assets show <id|pack/weapon_id|weapon_id> [--json]     model, textures, animations, sounds, flags, score
   rsi ingest <audit.json|-> --tier T [--last]   one tier of an audit run made on another host (job rsi-audit.sh); --last ingests the rows and files the fix items
@@ -786,6 +786,10 @@ function cmdAssets() {
         const r = AS.ingestAudit(db, doc, { auditDir: file === '-' ? undefined : path.dirname(path.resolve(file)) })
         kickThumbs()
         return out(r, () => `ingested: ${r.added} added, ${r.updated} updated, ${r.skipped} skipped`)
+    }
+    if (sub === 'verdict' && !pos[0] && opt.file) {                  // verdict.json names its own assets (asset/assets/map/maps), e.g. a map roam
+        const n = AV.applyVerdictFile(db, path.resolve(String(opt.file)))
+        return out({ changed: n }, () => `${n} asset rows judged from ${opt.file}`)
     }
     if (sub === 'verdict') {
         const shown = AS.show(db, pos[0] ?? die('assets verdict <id|pack/weapon_id> --file verdict.json | --state good|wrong|clear'))
