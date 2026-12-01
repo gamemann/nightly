@@ -645,7 +645,7 @@ systemctl --user enable --now nightly-panel
 loginctl enable-linger "$USER"
 ```
 
-Without systemd, [`scripts/restart-panel.sh`](./scripts/restart-panel.sh) stops whatever listens on `NIGHTLY_PORT` (3010) and starts a fresh detached `npm start`, logging to `data/panel.log`; `--stop` only stops it. Add the scheduler crontab line from [Workflows](#workflows) if you turn the panel scheduler off.
+Where the panel runs in Docker (a `docker-compose.host.yml` is present) [`scripts/restart-panel.sh`](./scripts/restart-panel.sh) rebuilds the image and recreates the container, through `sudo -n docker` when the checkout owner is not in the docker group, and exits non-zero (never falls back to the host path) if it cannot. Without Docker or systemd it stops whatever listens on `NIGHTLY_PORT` (3010) and starts a fresh detached `npm start`, logging to `data/panel.log`; `--stop` only stops it. Add the scheduler crontab line from [Workflows](#workflows) if you turn the panel scheduler off.
 
 ### 3. Nodes
 
