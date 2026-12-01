@@ -92,6 +92,51 @@ if [ "${GPU_QUEUE_CHECK:-1}" = 1 ]; then
         *) echo "FLAG gpu-queue-unreadable: gpu.sh queue check exit $gqrc: $(printf '%s' "$gq" | head -c 200)" >>"$tmp/out" ;;
     esac
 fi
+# review-health: per review item (state, open weapons, idle days) and per judged pack (good/wrong/unverified, newest verdict
+# age). Flags: review-stale (an open review item untouched REVIEW_STALE_DAYS, default 7), verdict-wrong-old (a wrong verdict
+# older than WRONG_AGE_DAYS, default 7: nobody re-judged it), judge-none (no judged row holds a good verdict: nothing has
+# passed the judge). A day value of 0 turns that flag off; REVIEW_HEALTH=0 skips the block; REVIEW_HEALTH_VERBOSE=1 prints
+# the per-item and per-pack INFO table.
+if [ "${REVIEW_HEALTH:-1}" = 1 ]; then
+    "$NIGHTLY" review list --json >"$tmp/rv" 2>/dev/null && "$NIGHTLY" assets list --json >"$tmp/as" 2>/dev/null \
+      && "$NIGHTLY" list --all --json >"$tmp/items2" 2>/dev/null \
+      && RVD=${REVIEW_STALE_DAYS:-7} WAD=${WRONG_AGE_DAYS:-7} TMP=$tmp VERB=${REVIEW_HEALTH_VERBOSE:-0} python3 -I - >>"$tmp/out" <<'PY'
+import json, os, collections
+from datetime import datetime, timezone
+t = os.environ["TMP"]; rvd = int(os.environ["RVD"]); wad = int(os.environ["WAD"]); verb = os.environ["VERB"] == "1"
+now = datetime.now(timezone.utc)
+def ts(x):
+    d = datetime.fromisoformat(x.replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+rv = json.load(open(t + "/rv")); assets = json.load(open(t + "/as")); items = {i["key"]: i for i in json.load(open(t + "/items2"))}
+rows = []
+for r in rv:
+    if r["status"] == "done":
+        continue
+    age = (now - ts(items[r["key"]]["updatedAt"])).days if r["key"] in items else -1
+    rows.append("review %-48s %-8s open=%-3s idle=%sd" % (r["key"][:48], r["status"], r["open"], age))
+    if rvd and age >= rvd and r["open"]:
+        print(f"FLAG review-stale: {r['key']}: {r['open']} weapon(s) not good, untouched {age} days")
+packs = collections.defaultdict(collections.Counter); newest = {}
+for a in assets:
+    v = a["verdict"]
+    if not v:
+        continue
+    packs[a["pack"]][v] += 1
+    if v != "unverified" and a.get("auditedAt"):
+        newest[a["pack"]] = max(newest.get(a["pack"], ""), a["auditedAt"])
+for p in sorted(packs):
+    c = packs[p]; n = newest.get(p)
+    age = (now - ts(n)).days if n else None
+    rows.append("pack   %-40s good=%-4s wrong=%-4s unverified=%-5s newest-audit=%s" % (p[:40], c["good"], c["wrong"], c["unverified"], "never" if age is None else f"{age}d"))
+    if wad and c["wrong"] and age is not None and age >= wad:
+        print(f"FLAG verdict-wrong-old: {p}: {c['wrong']} wrong verdict(s), newest audit {age} days old, not re-judged")
+if assets and not any(a["verdict"] == "good" for a in assets):
+    print("FLAG judge-none: no judged asset holds a good verdict (%d unverified): nothing has passed the visual judge" % sum(a["verdict"] == "unverified" for a in assets))
+if verb:
+    print("\n".join("INFO " + x for x in rows))
+PY
+fi
 [ -s "$tmp/out" ] || { echo "summary: pipeline healthy"; exit 0; }
 cat "$tmp/out"; echo "summary: $(wc -l <"$tmp/out") flag(s)"
 if [ "${FILE:-0}" = 1 ]; then
