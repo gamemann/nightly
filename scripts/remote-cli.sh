@@ -42,7 +42,7 @@ ssh_opts=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o Ser
 cmd=${1:-}
 sub=${2:-}
 file_flag() {
-    case $1 in --body-file | --file | --report-file | --folded | --waveform) return 0 ;; esac
+    case $1 in --body-file | --file | --report-file | --folded | --waveform | --from-soak | --from) return 0 ;; esac
     return 1
 }
 positional_files=0
