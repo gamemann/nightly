@@ -113,14 +113,15 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   prompt set <name> [--file F | stdin] [--note N] [--by B] [--kind prompt|script]
   prompt rename <old> <new> [--kind script]     keep history and schedule links; a script is a job (no agent)
 
-  schedule list                                 when the runner starts (edit in the panel)
+  schedule list                                 when the runner starts
+  schedule add <name> --cron "m h d M w" --prompt <name> [--disable]   create or update a schedule (a job is a script prompt)
   assets event-attach                           re-resolve every audited row's event sounds (event tables, class tables, stock folder) without a new audit
   assets anim-attach                            fill baked animation rows from each model's .anim.json sidecar
   assets migrate                                create the assets (RSI) table (backs up the database to data/backup/ first)
   assets source add <name> --root DIR [--type pack|game] [--models GLOBS] [--textures GLOBS] [--sounds GLOBS] [--exclude DIRS] [--default-kind K] [--sound-kinds K,K] [--sound-match id-prefix|all|none] [--config JSON]
   assets source list|show <name>|set <name> [same flags, --disable|--enable]|rm <name> [--purge]|scan [name...]   asset sources (packs, games), stored in the database
   assets kind list|set <key> [--label L] [--sort N] [--match REGEX] [--budget JSON]|rm <key>   asset kinds and their audit budgets
-  assets config                                 print the rsi-config/1 JSON (sources, kinds, tiers) the audit tool reads
+  assets config [--all]                         (--all keeps sources whose root is missing on this host) print the rsi-config/1 JSON (sources, kinds, tiers) the audit tool reads
   assets scan [name...]                         list every asset of the enabled sources by scanning their directories (never overwrites audited rows)
   assets coverage [pack...] [--reclassify] [--json]   (--reclassify first applies the sources' kindRules to existing rows) recompute and show, per pack and kind, which of model/texture/sound/anim/icon/licence is ok, placeholder, stale or missing
   assets ingest <audit.json|-> [--require-token|--token-only]   load rsi_asset_audit.py output (schema rsi-assets/2); token = NIGHTLY_PERF_TOKEN
@@ -128,6 +129,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets verdict ID|pack/asset --file verdict.json | --state good|wrong|clear [--note T]   record a visual-judge verdict (wrong: score 0; none: unverified)
   assets verdicts sync                     pull the newest review-item verdicts (nightly review verdict) into the asset rows
   assets show <id|pack/weapon_id|weapon_id> [--json]     model, textures, animations, sounds, flags, score
+  rsi ingest <audit.json|-> --tier T [--last]   one tier of an audit run made on another host (job rsi-audit.sh); --last ingests the rows and files the fix items
   assets refresh                                run rsi_asset_audit.py for every texture tier (setting rsiTiers), ingest and sync findings (tick does this every rsiRefreshHours)
   rsi board|sync|refresh                        the RSI board: findings per domain; sync = stale/duplicate/blocked pass (auto-closes non-owner stale items)
   rsi flag list|set <match> [--domain D] [--action TEXT] [--label TEXT] [--sort N]|rm <match>   audit flag rules (regex over the flag code): board domain and next action
@@ -502,7 +504,18 @@ async function cmdUsage() {
 
 function cmdSchedule() {
     const sub = pos.shift() ?? 'list'
-    if (sub !== 'list') die('schedule list   (schedules are edited in the panel)')
+    if (sub === 'add') {
+        const name = pos.shift() ?? die('schedule add <name> --cron "m h d M w" --prompt <script-or-prompt> [--disable]')
+        const cron = String(opt.cron ?? ''), pr = String(opt.prompt ?? '')
+        if (!cron || !pr) die('schedule add <name> --cron "m h d M w" --prompt <name>')
+        const err = cronError(cron); if (err) die(`bad cron: ${err}`)
+        if (!P.get(db, pr)) die(`no prompt "${pr}" (nightly prompt set ${pr} --kind script)`)
+        const old = db.prepare('SELECT id FROM Schedule WHERE name = ? COLLATE NOCASE').get(name)
+        if (old) { db.prepare("UPDATE Schedule SET cron = ?, prompt = ?, enabled = ?, updatedAt = ? WHERE id = ?").run(cron, pr, opt.disable ? 0 : 1, new Date().toISOString(), old.id); return out({ id: old.id }, () => `updated schedule ${old.id} ${name}`) }
+        const r = db.prepare("INSERT INTO Schedule (name, cron, prompt, enabled, createdAt, updatedAt) VALUES (?,?,?,?,?,?)").run(name, cron, pr, opt.disable ? 0 : 1, new Date().toISOString(), new Date().toISOString())
+        return out({ id: Number(r.lastInsertRowid) }, () => `added schedule ${r.lastInsertRowid} ${name} (${cron} -> ${pr})`)
+    }
+    if (sub !== 'list') die('schedule list|add')
     const rows = R.schedules(db).map((s) => {
         const err = cronError(s.cron)
         return { ...s, enabled: !!s.enabled, allowOverlap: !!s.allowOverlap, error: err, next: err ? null : nextFires(s.cron, new Date(), 1)[0]?.toISOString() ?? null }
@@ -693,6 +706,14 @@ function cmdRsi(forced) {
         const r = RSI.refresh(db, { onLog: (m) => process.stderr.write(`rsi: ${m}\n`) })
         return out(r, () => `refreshed: maps ${JSON.stringify(r.maps)}; ingested ${JSON.stringify(r.ingested)}; findings ${JSON.stringify(r.tiers)}; fix items ${r.made.join(', ') || 'none new'}; blockers ${r.blockers.found} (${r.blockers.closed} closed)`)
     }
+    if (sub === 'ingest') {   // one tier of an audit run made elsewhere: rsi ingest <audit.json|-> --tier low|medium|high [--last]
+        const file = pos[0] ?? die('rsi ingest <audit.json|-> --tier T [--last]   (--last: the stored tier; run it last, it also files the fix items)')
+        const text = readText(file); if (!text.trim()) die('empty input')
+        let doc; try { doc = JSON.parse(text) } catch (e) { die(`not JSON: ${e.message}`) }
+        const tier = String(opt.tier ?? doc.thresholds?.tier ?? 'high'), sum = RSI.applyTier(db, doc, tier, !!opt.last, { tiers: {} }, S.getSetting(db, 'rsiAuditDir') || undefined)
+        if (opt.last) RSI.finishRefresh(db, sum)
+        return out(sum, () => `tier ${tier}: ${JSON.stringify(sum.tiers[tier])}${sum.ingested ? `; ingested ${sum.ingested.added} added, ${sum.ingested.updated} updated` : ''}${sum.made?.length ? `; fix items: ${sum.made.join(', ')}` : ''}`)
+    }
     if (sub === 'sync') { RSI.ensure(db); const r = syncBlockers(db); return out(r, () => `blockers: ${r.found} found, ${r.closed} auto-closed`) }
     if (sub === 'board') { const b = RSI.board(db); return out(b, () => b.map((d) => `${d.domain.padEnd(11)} ${String(d.open).padStart(4)} open  ${String(d.resolved).padStart(4)} resolved`).join('\n') || '(no findings: nightly assets refresh)') }
     if (sub === 'flag' || sub === 'flags') {
@@ -706,7 +727,7 @@ function cmdRsi(forced) {
         if (act === 'rm') { const match = pos[0] ?? die('rsi flag rm <match-regex>'); const ok = RF.remove(db, match); return out({ removed: ok }, () => ok ? `removed: ${match}` : `no flag rule ${match}`) }
         die('rsi flag list|set|rm')
     }
-    die('rsi board|sync|refresh|flag')
+    die('rsi board|sync|refresh|ingest|flag')
 }
 
 function cmdAssets() {
@@ -716,7 +737,7 @@ function cmdAssets() {
     if (sub === 'source' || sub === 'sources') return ASC.sourceCmd(db, pos, opt, out, die)
     if (sub === 'kind' || sub === 'kinds') return ASC.kindCmd(db, pos, opt, out, die)
     if (sub === 'flag' || sub === 'flags') return cmdRsi('flag')
-    if (sub === 'config') { const c = ASC.config(db); return out(c, () => JSON.stringify(c, null, 2)) }
+    if (sub === 'config') { const c = ASC.config(db, { all: !!opt.all }); return out(c, () => JSON.stringify(c, null, 2)) }
     // a scan or an ingest adds rows with no preview: render those (only those) in the background, never blocking the caller
     const kickThumbs = () => { if (process.env.NIGHTLY_NO_AUTO_THUMBS) return; try { spawn(process.execPath, [process.argv[1], 'assets', 'thumbs', '--child', '--missing'], { detached: true, stdio: 'ignore', env: process.env }).unref() } catch { /* previews are optional */ } }
     if (sub === 'event-attach') { const n = AS.attachEvents(db); return out({ changed: n }, () => `${n} rows re-resolved their event sounds`) }
