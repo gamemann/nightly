@@ -131,6 +131,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets verdicts sync                     pull the newest review-item verdicts (nightly review verdict) into the asset rows
   assets show <id|pack/weapon_id|weapon_id> [--json]     model, textures, animations, sounds, flags, score
   rsi ingest <audit.json|-> --tier T [--last]   one tier of an audit run made on another host (job rsi-audit.sh); --last ingests the rows and files the fix items
+  assets snapshot <file|->                      store the root snapshots scripts/assets-snapshot.mjs made on the audit host (body rules, licences, icons); the panel has no checkouts
   assets refresh                                run rsi_asset_audit.py for every texture tier (setting rsiTiers), ingest and sync findings (tick does this every rsiRefreshHours)
   rsi board [--domain D --code C --pack P --tier T --limit N] [--assets|--flat]   the RSI board grouped by root cause (domain, flag, pack) with asset counts; --assets lists the findings behind them; --flat = raw counts
   rsi reconcile [--dry-run]                     close findings whose asset, map or perf metric now passes or is gone (history kept)
@@ -768,6 +769,10 @@ function cmdAssets() {
     if (sub === 'source' || sub === 'sources') return ASC.sourceCmd(db, pos, opt, out, die)
     if (sub === 'kind' || sub === 'kinds') return ASC.kindCmd(db, pos, opt, out, die)
     if (sub === 'flag' || sub === 'flags') return cmdRsi('flag')
+    if (sub === 'snapshot') {   // root snapshots made on the audit host (scripts/assets-snapshot.mjs): the panel has no checkouts
+        const file = pos[0] ?? die('assets snapshot <snapshots.json|->   (made by scripts/assets-snapshot.mjs on the host that has the roots)')
+        const r = AS.applySnapshots(db, JSON.parse(readText(file))); return out(r, () => `${r.sources} source roots stored; ${r.reclassified} rows re-kinded; coverage ${JSON.stringify(r.coverage)}`)
+    }
     if (sub === 'config') { const c = ASC.config(db, { all: !!opt.all }); return out(c, () => JSON.stringify(c, null, 2)) }
     // a scan or an ingest adds rows with no preview: render those (only those) in the background, never blocking the caller
     const kickThumbs = () => { if (process.env.NIGHTLY_NO_AUTO_THUMBS) return; try { spawn(process.execPath, [process.argv[1], 'assets', 'thumbs', '--child', '--missing'], { detached: true, stdio: 'ignore', env: process.env }).unref() } catch { /* previews are optional */ } }

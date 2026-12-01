@@ -110,7 +110,7 @@ limit=0
 case $cmd in
     exec) limit=0 ;;
     *) limit=$((${NIGHTLY_CLI_TIMEOUT:-60} + 30))
-       case $cmd in assets | rsi) case $sub in scan | refresh | ingest) limit=$((${NIGHTLY_LONG_TIMEOUT:-3600} + 30)) ;; esac ;; esac ;;
+       case $cmd in assets | rsi) case $sub in scan | refresh | ingest | snapshot) limit=$((${NIGHTLY_LONG_TIMEOUT:-3600} + 30)) ;; esac ;; esac ;;
 esac
 if [ "$limit" != 0 ] && command -v timeout >/dev/null 2>&1; then
     timeout --kill-after=5 "$limit" ssh "${nflag[@]}" "${ssh_opts[@]}" "$host" "$remote"
