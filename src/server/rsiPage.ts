@@ -16,7 +16,7 @@ const SORT_SQL: Record<string, string> = {
     subject: "subject COLLATE NOCASE", domain: "domain", code: "code", status: "status", trend: "COALESCE(afterScore - beforeScore, 0)",
     severity: "CASE severity WHEN 'error' THEN 0 WHEN 'warn' THEN 1 WHEN 'info' THEN 2 ELSE 3 END",
 }
-const VERDICT_SQL = "CASE WHEN status = 'resolved' THEN 'pass' WHEN state = 'fixed' OR code = 'UNVERIFIED' THEN 'unverified' ELSE 'fail' END"
+const VERDICT_SQL = "CASE WHEN status = 'resolved' THEN 'pass' WHEN code = 'JUDGE_WRONG' THEN 'judge_wrong' WHEN state = 'fixed' OR code = 'UNVERIFIED' THEN 'unverified' ELSE 'fail' END"
 const nn = (v: unknown) => Number(v ?? 0)
 
 /** The asset findings (models, maps, animations, textures at one tier, sounds), one page at a time; the DB sorts, filters and counts. */

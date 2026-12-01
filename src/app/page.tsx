@@ -1,6 +1,6 @@
 import { RsiBoard } from "~/components/RsiBoard"
 import { parsePage } from "~/lib/paging"
-import { BLOCKER_SPEC, FINDING_SPEC, WORST_SPEC, loadBoard } from "~/server/rsiBoard"
+import { BLOCKER_SPEC, CAUSE_SPEC, FINDING_SPEC, WORST_SPEC, loadBoard } from "~/server/rsiBoard"
 import { redirect } from 'next/navigation'
 import { allowed } from '~/lib/nav'
 import { getViewer } from '~/server/auth'
@@ -17,5 +17,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     const q = parsePage(sp, FINDING_SPEC)
     const bq = parsePage(sp, BLOCKER_SPEC, "b")
     const wq = parsePage(sp, WORST_SPEC, "w")
-    return <RsiBoard b={await loadBoard(tier, q, bq, wq)} q={q} bq={bq} wq={wq} runsLink={allowed(v.perms, 'admin.runs')} />
+    const cq = parsePage(sp, CAUSE_SPEC, "c")
+    return <RsiBoard b={await loadBoard(tier, q, bq, wq, cq)} q={q} bq={bq} wq={wq} cq={cq} runsLink={allowed(v.perms, 'admin.runs')} />
 }

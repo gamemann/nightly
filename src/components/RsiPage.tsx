@@ -6,7 +6,7 @@ import { RSI_DOMAINS, TIERS } from "~/lib/rsiDomains"
 import type { RsiCause, RsiPageData, RsiRow } from "~/server/rsiPage"
 
 const sevCls = (s: string) => (s === "error" ? "bg-red-400/15 text-red-300" : s === "warn" ? "bg-amber-400/15 text-amber-300" : "bg-hover text-dim")
-const VERDICT_CLS: Record<string, string> = { pass: "text-emerald-300", unverified: "text-amber-300", fail: "text-red-300" }
+const VERDICT_CLS: Record<string, string> = { pass: "text-emerald-300", unverified: "text-amber-300", judge_wrong: "text-red-300", fail: "text-red-300" }
 const num = (n: number | null) => (n == null ? "-" : Number.isInteger(n) ? String(n) : n.toFixed(1))
 
 function Trend({ r }: { r: RsiRow }) {
@@ -26,7 +26,7 @@ const COLS: Column<RsiRow>[] = [
 ]
 const CAUSE_COLS: Column<RsiCause>[] = [
     { key: "domain", label: "Domain", sortable: true, className: "text-dim", render: (r) => r.domain },
-    { key: "code", label: "Cause", sortable: true, render: (r) => <span className={`rounded px-1.5 py-px text-[11px] ${sevCls(r.severity)}`}>{r.code}</span> },
+    { key: "code", label: "Cause", sortable: true, render: (r) => <><span className={`rounded px-1.5 py-px text-[11px] ${sevCls(r.severity)}`}>{r.code}</span>{r.code === "UNVERIFIED" && <span className="ml-1 text-[10px] text-amber-300">no judge verdict</span>}{r.code === "JUDGE_WRONG" && <span className="ml-1 text-[10px] text-red-300">judge said wrong</span>}</> },
     { key: "pack", label: "Pack", sortable: true, render: (r) => r.pack },
     { key: "assets", label: "Assets", sortable: true, className: "tabular-nums", render: (r) => <Link href={r.href} className="underline hover:no-underline">{r.assets} {r.assets === 1 ? "asset" : "assets"}</Link> },
     { key: "severity", label: "Severity", sortable: true, render: (r) => r.severity },
@@ -58,7 +58,7 @@ export function RsiPage({ d, q, cq }: { d: RsiPageData; q: PageQuery; cq: PageQu
                     <p className="mb-2 text-[12px] text-dim"><Link href="/tools/rsi" className="underline">Back to causes</Link>{q.f.code && <> | cause <b>{q.f.code}</b></>}{q.f.pack && <> in <b>{q.f.pack}</b></>}</p>
                 <DataTable cols={COLS} data={d.findings} rowKey={(r) => r.id} sort={q.sort} dir={q.dir} q={q.q} active={q.f} searchHint="Search subject, code, message"
                     empty="No findings: run nightly assets refresh."
-                    filters={[{ key: "domain", label: "Domain", options: opts(RSI_DOMAINS) }, { key: "status", label: "Status", options: opts(["open", "resolved"]) }, { key: "verdict", label: "Verdict", options: opts(["fail", "unverified", "pass"]) }]} />
+                    filters={[{ key: "domain", label: "Domain", options: opts(RSI_DOMAINS) }, { key: "status", label: "Status", options: opts(["open", "resolved"]) }, { key: "verdict", label: "Verdict", options: opts(["fail", "unverified", "judge_wrong", "pass"]) }]} />
                 </>
             )}
         </div>

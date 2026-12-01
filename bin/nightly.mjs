@@ -133,7 +133,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   rsi ingest <audit.json|-> --tier T [--last]   one tier of an audit run made on another host (job rsi-audit.sh); --last ingests the rows and files the fix items
   assets refresh                                run rsi_asset_audit.py for every texture tier (setting rsiTiers), ingest and sync findings (tick does this every rsiRefreshHours)
   rsi board [--domain D --code C --pack P --tier T --limit N] [--assets|--flat]   the RSI board grouped by root cause (domain, flag, pack) with asset counts; --assets lists the findings behind them; --flat = raw counts
-  rsi reconcile [--dry-run]                     close findings whose asset now passes the audit or is gone (history kept)
+  rsi reconcile [--dry-run]                     close findings whose asset, map or perf metric now passes or is gone (history kept)
   rsi sync|refresh                              sync = stale/duplicate/blocked pass (auto-closes non-owner stale items); refresh = audit + sync
   rsi flag list|set <match> [--domain D] [--action TEXT] [--label TEXT] [--sort N]|rm <match>   audit flag rules (regex over the flag code): board domain and next action
   assets thumbs [id...] [--force] [--missing] [--limit N] [--wait]   (re)generate the 128x96 webp thumbnails (textures downscaled, models rendered in software, cached beside the audit data, regenerated when the file hash changes); runs detached unless --wait
@@ -721,8 +721,8 @@ function cmdRsi(forced) {
     if (sub === 'reconcile') {
         RSI.ensure(db)
         const dry = !!opt.dryRun
-        const r = RG.reconcile(db, { dryRun: dry })
-        return out({ dryRun: dry, ...r }, () => `${dry ? 'dry run: would close' : 'closed'} ${r.passes} findings of passing assets and ${r.gone} of gone assets; open ${r.open} -> ${r.openAfter}${r.sample.length ? `\n  e.g. ${r.sample.join('\n       ')}` : ''}`)
+        const r = RSI.reconcile(db, { dryRun: dry })
+        return out({ dryRun: dry, ...r }, () => `${dry ? 'dry run: would close' : 'closed'} ${r.passes} findings of passing subjects and ${r.gone} of gone ones (${Object.entries(r.byDomain).map(([d, v]) => `${d} ${v.passes + v.gone}`).join(', ') || 'none'}); open ${r.open} -> ${r.openAfter}${r.sample.length ? `\n  e.g. ${r.sample.join('\n       ')}` : ''}`)
     }
     if (sub === 'board') {
         // Grouped by root cause first (domain + flag + pack, with the asset count); --assets lists the individual findings behind the matching causes.

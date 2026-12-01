@@ -5,7 +5,7 @@ import { OverviewStats } from "./OverviewStats"
 import { FindingsTable } from "./FindingsTable"
 import { DataTable, type Column } from "./DataTable"
 import type { PageQuery } from "~/lib/paging"
-import type { Board, DomainStat, Finding, WorstAsset } from "~/server/rsiBoard"
+import type { Board, BoardCause, DomainStat, Finding, WorstAsset } from "~/server/rsiBoard"
 import { TIERS } from "~/lib/rsiDomains"
 
 const scoreCls = (s: number) => (s >= 70 ? "text-emerald-300" : s >= 40 ? "text-amber-300" : "text-red-300")
@@ -44,6 +44,16 @@ const WORST_COLS: Column<WorstAsset>[] = [
     { key: "codes", label: "Open flags", render: (w) => <>{w.codes.map((c) => <span key={`${c.code}${c.tier}`} className={`mr-1 inline-block rounded px-1.5 py-px text-[11px] ${sevCls(c.severity)}`}>{c.code}{c.tier ? ` ${c.tier}` : ""}</span>)}</> },
     { key: "next", label: "Next action", className: "text-dim", render: (w) => w.nextAction },
 ]
+const KIND_LABEL = { unverified: "no judge verdict", judge_wrong: "judge said wrong" } as const
+const KIND_CLS = { unverified: "text-amber-300", judge_wrong: "text-red-300" } as const
+const CAUSE_COLS: Column<BoardCause>[] = [
+    { key: "domain", label: "Domain", sortable: true, className: "text-dim", render: (c) => c.domain },
+    { key: "code", label: "Cause", sortable: true, render: (c) => <><span className={`rounded px-1.5 py-px text-[11px] ${sevCls(c.severity)}`}>{c.code}</span>{c.kind && <span className={`ml-1 text-[10px] ${KIND_CLS[c.kind]}`}>{KIND_LABEL[c.kind]}</span>}</> },
+    { key: "pack", label: "Pack", sortable: true, render: (c) => c.pack },
+    { key: "assets", label: "Assets", sortable: true, className: "tabular-nums", render: (c) => <Link href={c.href} className="underline hover:no-underline">{c.assets} {c.assets === 1 ? "asset" : "assets"}</Link> },
+    { key: "severity", label: "Severity", sortable: true, render: (c) => c.severity },
+    { key: "next", label: "Next action", className: "text-dim", render: (c) => c.nextAction },
+]
 const BLOCKER_COLS: Column<Finding>[] = [
     { key: "subject", label: "Subject", sortable: true, render: (x) => <Link href={x.href} className="hover:underline">{x.subject}</Link> },
     { key: "code", label: "Code", sortable: true, render: (x) => <span className={`rounded px-1.5 py-px text-[11px] ${sevCls(x.severity)}`}>{x.code}</span> },
@@ -52,7 +62,7 @@ const BLOCKER_COLS: Column<Finding>[] = [
     { key: "next", label: "Next action", render: (x) => x.nextAction },
 ]
 
-export function RsiBoard({ b, q, bq, wq, runsLink = false }: { b: Board; q: PageQuery; bq: PageQuery; wq: PageQuery; runsLink?: boolean }) {
+export function RsiBoard({ b, q, bq, wq, cq, runsLink = false }: { b: Board; q: PageQuery; bq: PageQuery; wq: PageQuery; cq: PageQuery; runsLink?: boolean }) {
     return (
         <div className="mx-auto max-w-6xl px-6 py-6">
             <OverviewStats runsLink={runsLink} />
@@ -73,6 +83,11 @@ export function RsiBoard({ b, q, bq, wq, runsLink = false }: { b: Board; q: Page
                 </div>
             )}
             <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{b.domains.map((d) => <DomainCard key={d.domain} d={d} />)}</div>
+            <section className="mb-6">
+                <h2 className="mb-1 text-[13px] font-semibold">Open findings by cause <span className="font-normal text-dim">one row per domain, flag and pack; the asset count opens the individual findings</span></h2>
+                <DataTable ns="c" cols={CAUSE_COLS} data={b.causes} rowKey={(c) => `${c.domain}|${c.code}|${c.pack}`} sort={cq.sort} dir={cq.dir} q={cq.q} searchHint="Search cause or asset"
+                    empty={`No open findings${b.lastRefresh ? "." : ": the first scheduled audit refresh has not run yet (nightly rsi refresh)."}`} />
+            </section>
             <section className="mb-6">
                 <h2 className="mb-2 text-[13px] font-semibold">Worst-scoring assets first</h2>
                 <DataTable ns="w" cols={WORST_COLS} data={b.worst} rowKey={(w) => w.subject} sort={wq.sort} dir={wq.dir} q={wq.q} searchHint="Search asset"

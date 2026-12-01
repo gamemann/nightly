@@ -59,7 +59,7 @@ The text below is `nightly help` verbatim.
   assets show <id|pack/weapon_id|weapon_id> [--json]     model, textures, animations, sounds, flags, score
   assets refresh                                run rsi_asset_audit.py for every texture tier (setting rsiTiers), ingest and sync findings (tick does this every rsiRefreshHours)
   rsi board [--assets|--flat] [--domain D --code C --pack P --tier T]  the RSI board: open causes (domain + flag + pack, with asset counts) first; --assets drills down to the assets; --flat = raw counts
-  rsi reconcile [--dry-run]                     close findings whose asset passes or is gone (history kept; refresh and the tick run it too); scripts/rsi-reconcile.sh backs up first
+  rsi reconcile [--dry-run]                     close findings whose asset, map or perf metric passes or is gone (history kept; refresh and the tick run it too); scripts/rsi-reconcile.sh backs up first
   rsi sync|refresh                              sync = stale/duplicate/blocked pass (auto-closes non-owner stale items)
   assets thumbs [id...] [--force] [--missing] [--limit N] [--wait]   (re)generate the 128x96 webp thumbnails (textures downscaled, models rendered in software, cached beside the audit data, regenerated when the file hash changes); runs detached unless --wait
   assets history [--pack P] [--limit N] [--json]   audit trend: one row per pack per ingest (oldest first; the history keeps counts and average score per pack, not per kind)
