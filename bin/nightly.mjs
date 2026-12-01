@@ -38,7 +38,7 @@ import { LOC_HELP, runLocCommand, tickHook as locTick } from '../lib/loc.mjs'
 import { OPS_COMMANDS, OPS_HELP, runOpsCommand, tickHook as opsTick } from '../lib/ops-cli.mjs'
 
 const argv = process.argv.slice(2)
-const BOOL = new Set(['json', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'reclassify', 'assets', 'flat', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL])
+const BOOL = new Set(['json', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'last', 'reclassify', 'assets', 'flat', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL])
 
 const multi = {}
 function parse(args) {
