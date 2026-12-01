@@ -9,6 +9,7 @@
 #   run-stuck         a run is still "running" more than STUCK_HOURS hours after it started (a dead runner or an audit that died)
 #   item-stale        an in_progress item untouched for STALE_DAYS days
 #   item-open-fixed   a queued/review issue or task whose body says the fix landed, untouched for STALE_DAYS days
+#   perf-gate-no-baseline  a game ships tools/perf_budget.sh or visual_check.sh with no recorded baseline (PERF_BASELINE_CHECK=0 = off)
 # Coverage of games, maps and avatars judged: chk-maps-in-nightly.sh checks the maps; a job-no-ok flag on a schedule whose name
 # mentions visual, review, rsi, avatar or map is tagged "(covers games/maps/avatars)", so a judge that never ran is visible here.
 #   chk-pipeline-health.sh
@@ -136,6 +137,26 @@ if assets and not any(a["verdict"] == "good" for a in assets):
 if verb:
     print("\n".join("INFO " + x for x in rows))
 PY
+fi
+# perf-gate baselines: a game that ships a perf gate (tools/perf_budget.sh) or a visual gate (tools/visual_check.sh) needs its
+# baseline (tests/perf_budget.json with maps, tests/golden/renderer.txt); without one the gate has nothing to compare and can
+# only pass or fail on absolute caps. One FLAG per game and gate (perf-gate-no-baseline). GATE_GAMES_DIR is where the game
+# checkouts live (default /home/gamedev/godot, game-*). PERF_BASELINE_CHECK=0 skips the block (a knob, 0 = off).
+if [ "${PERF_BASELINE_CHECK:-1}" = 1 ]; then
+    gd=${GATE_GAMES_DIR:-/home/gamedev/godot}
+    if ! ls -d "$gd"/game-*/ >/dev/null 2>&1; then
+        echo "FLAG perf-baseline-unreadable: no game-* checkouts under $gd" >>"$tmp/out"
+    else
+        for g in "$gd"/game-*/; do
+            g=${g%/}; n=${g##*/}
+            if [ -e "$g/tools/perf_budget.sh" ] && ! grep -q '"maps"' "$g/tests/perf_budget.json" 2>/dev/null; then
+                echo "FLAG perf-gate-no-baseline: $n: tools/perf_budget.sh has no tests/perf_budget.json baseline (record: tools/perf_budget.sh --update)" >>"$tmp/out"
+            fi
+            if [ -e "$g/tools/visual_check.sh" ] && [ ! -s "$g/tests/golden/renderer.txt" ]; then
+                echo "FLAG perf-gate-no-baseline: $n: tools/visual_check.sh has no tests/golden baseline (record: tools/visual_check.sh --update)" >>"$tmp/out"
+            fi
+        done
+    fi
 fi
 [ -s "$tmp/out" ] || { echo "summary: pipeline healthy"; exit 0; }
 cat "$tmp/out"; echo "summary: $(wc -l <"$tmp/out") flag(s)"
