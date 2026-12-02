@@ -206,7 +206,7 @@ RT_MAX=${HEAVY_RT_MAX:-2}
 RT_GUARD_MB=${HEAVY_RT_GUARD_MB:-2048}
 rt_list=${HEAVY_REALTIME_SUITES:-}
 if [ -z "$rt_list" ]; then
-  for f in "${HEAVY_REALTIME_CONF:-}" "$(dirname "$(readlink -f "$0")")/realtime_suites.conf"; do
+  for f in "${HEAVY_REALTIME_CONF:-}" "$(dirname "$(readlink -f "$0")")/realtime_suites.conf" "$HOME/godot/gs-bootstrap/tools/realtime_suites.conf"; do
     [ -n "$f" ] && [ -r "$f" ] && { rt_list=$(sed 's/#.*//' "$f" | tr '\n' ' '); break; }
   done
   [ -n "${rt_list// /}" ] || rt_list="headless_lossy headless_lossy_* headless_latency headless_feel"
@@ -282,7 +282,7 @@ if [ "$lane" = build ] && [ -n "${GPU_BOX:-}" ] && [ "${HEAVY_PIN_LOCAL:-0}" != 
 else
   echo "$tval" > "$ticket"
 fi
-trap 'rm -f "$ticket"' EXIT
+trap 'rm -f "$ticket" "${wait_file:-}"' EXIT
 while :; do
   # A waiter whose directory was removed (its worktree pruned while it queued) would run against nothing and
   # hold a slot for it; 4 such .merge waiters sat in the check queue on 2026-11-13.
@@ -414,7 +414,22 @@ oom_before=$(journalctl --user -q -o cat -u "$unit.scope" 2>/dev/null | grep -c 
 # Wall-clock ceiling: a 7000 s exploration run held both build slots for over an hour
 # (2026-11-02). Raise per job with HEAVY_JOB_MAX_MIN=N, 0 disables.
 MAX_MIN=${HEAVY_JOB_MAX_MIN:-$([ "$lane" = perf ] && echo 100 || echo 45)}
-cap=(); [ "$MAX_MIN" != 0 ] && cap=(timeout -k 15 "$(( MAX_MIN * 60 ))")
+# The cap counts the job's own run time, not the time it spent waiting for something it does not control: gpu.sh brackets
+# each such wait (a GPU box's exclusive lock, its upload and sync locks, the rsync slot queue) with "B <epoch>" / "E <epoch>"
+# lines in $HEAVY_WAIT_FILE, and the poll loop below subtracts the open and closed intervals from the elapsed time. Waiting is
+# bounded too: `timeout` stays as the hard backstop at MAX_MIN + HEAVY_WAIT_MAX_MIN (default 180 min). HEAVY_CAP_UNIT_S (60)
+# is the length of a "minute", only for the test.
+CAP_UNIT=${HEAVY_CAP_UNIT_S:-60}; WAIT_MAX_MIN=${HEAVY_WAIT_MAX_MIN:-180}
+wait_file=$DIR/wait.$$
+( umask 0; : > "$wait_file" ) 2>/dev/null && export HEAVY_WAIT_FILE=$wait_file || wait_file=
+# Without a wait file the cap is the plain one.
+wm=0; [ -n "$wait_file" ] && wm=$WAIT_MAX_MIN
+cap=(); [ "$MAX_MIN" != 0 ] && cap=(timeout -k 15 "$(( (MAX_MIN + wm) * CAP_UNIT ))")
+# Seconds spent waiting so far: closed intervals plus the open one (depth > 0), nested brackets counted once.
+waited_s() {
+  [ -n "$wait_file" ] && [ -s "$wait_file" ] || { echo 0; return; }
+  awk -v now="$(date +%s)" '$1=="B"{ if (d++==0) t=$2 } $1=="E"{ if (d>0 && --d==0) w+=$2-t } END{ if (d>0) w+=now-t; print w+0 }' "$wait_file"
+}
 [ -n "$lfd" ] || exec {lfd}>/dev/null
 [ -n "$rfd" ] || exec {rfd}>/dev/null
 # A compiler's default heap is ~2 GB, so a bare run aborts long before the ceiling: unless the
@@ -457,8 +472,12 @@ fi
 HEAVY_HELD=$lane "${cap[@]}" "${scope[@]}" "${pre[@]}" "$@" {fd}>&- {lfd}>&- {gfd}>&- {rfd}>&- {ifd}>&- &
 jpid=$!
 trap 'kill "$jpid" 2>/dev/null' TERM INT HUP
-peak=0
+peak=0; capped=0; t_job=$SECONDS
 while kill -0 "$jpid" 2>/dev/null; do
+  if [ "$MAX_MIN" != 0 ] && [ -n "$wait_file" ] && [ "$capped" = 0 ] &&
+     [ $(( SECONDS - t_job - $(waited_s) )) -gt $(( MAX_MIN * CAP_UNIT )) ]; then
+    capped=1; kill -TERM "$jpid" 2>/dev/null
+  fi
   if [ -n "$unit" ]; then
     cur=$(systemctl --user show "$unit.scope" -p MemoryCurrent --value 2>/dev/null)
     case $cur in ''|*[!0-9]*) ;; *) cur=$((cur / 1048576)); [ "$cur" -gt "$peak" ] && peak=$cur ;; esac
@@ -466,6 +485,12 @@ while kill -0 "$jpid" 2>/dev/null; do
   sleep 2
 done
 wait "$jpid"; rc=$?
+[ "$capped" = 1 ] && rc=124
+if [ -n "$wait_file" ]; then
+  # A job that waited says so, so a run that ends at the cap shows what the cap measured.
+  ws=$(waited_s); [ "${ws:-0}" -ge 60 ] && echo "heavy: the job waited $((ws / 60)) min for locks/uploads (not counted against the ${MAX_MIN} min cap)." >&2
+  rm -f "$wait_file"
+fi
 if [ "$rc" = 0 ] && [ "$peak" -gt 0 ]; then
   pub_file "$PEAKS"
   printf '%s\t%s\n' "$KEY" "$peak" >> "$PEAKS" 2>/dev/null
