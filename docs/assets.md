@@ -112,3 +112,7 @@ A publisher sends the links in the ingest document next to `assets`:
 ```
 
 Re-ingesting an attachment replaces its links; links whose weapon or attachment is unknown are returned as `unresolved`. fc-weapons publishes through its `tools/publish_nightly.sh`, which reads the numbers from the game's own tables.
+
+## Freshness
+
+`/tools/assets` and `/tools/maps` show a "Last scanned" line (newest audit ingest and newest source scan, `src/server/assetsFreshness.ts`). It turns amber and says STALE when no audit was ingested within the setting `rsiAuditMaxHours` (0 = off), and lists enabled sources not scanned within that window. The panel has no checkouts: the schedule `RSI audit` (job `rsi-audit.sh`) scans on the audit host and ingests, so `nightly assets source list` reports `(checkout is on the audit host)` for such a source, not a missing root. `nightly maps list` lists kinds `level` and `map` (converted maps), never the pieces inside them.

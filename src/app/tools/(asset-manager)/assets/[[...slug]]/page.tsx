@@ -12,6 +12,7 @@ import { db } from "~/server/db"
 import { ensureAssetNameRules } from "~/server/namingRules"
 import { describe } from "../../../../../../lib/asset-names.mjs"
 import { load } from "../../../../../../lib/review.mjs"
+import { AssetsFreshness } from "~/components/AssetsFreshness"
 import { guard } from '~/server/pageGuard'
 
 export const dynamic = "force-dynamic"
@@ -23,7 +24,7 @@ export default async function AssetsPage({ params, searchParams }: { params: Pro
     if (no) return no
     const { slug = [] } = await params
     if (slug[0] === "sources") return <Suspense><AssetSources /></Suspense>
-    if (slug[0] === "coverage") return <AssetManager><AssetCoverage data={await assetCoverage()} /></AssetManager>
+    if (slug[0] === "coverage") return <AssetManager><AssetsFreshness /><AssetCoverage data={await assetCoverage()} /></AssetManager>
     if (!slug[0]) {
         const q = parsePage(await searchParams, ASSET_SPEC)
         const [data, agg] = await Promise.all([assetPage(q), assetAgg()])
@@ -32,7 +33,7 @@ export default async function AssetsPage({ params, searchParams }: { params: Pro
         for (const h of hist) byPack.set(h.pack, [...(byPack.get(h.pack) ?? []), h])
         const trend: PackTrend[] = [...byPack].map(([pack, hs]) => ({ pack, scores: hs.slice(-30).map((h) => h.avgScore), last: hs[hs.length - 1].avgScore, total: hs[hs.length - 1].total, pass: hs[hs.length - 1].pass })).sort((a, b) => a.last - b.last)
         const [kinds, sources] = await Promise.all([db.assetKind.findMany({ orderBy: [{ sort: "asc" }, { key: "asc" }], select: { key: true, label: true, tab: true } }), db.assetSource.count()])
-        return <AssetManager><Assets data={data} agg={agg} kinds={kinds} sources={sources} trend={trend} packNames={agg.packs.map((x) => x.key).sort()} /></AssetManager>
+        return <AssetManager><AssetsFreshness /><Assets data={data} agg={agg} kinds={kinds} sources={sources} trend={trend} packNames={agg.packs.map((x) => x.key).sort()} /></AssetManager>
     }
     const id = Number(slug[0])
     const row = Number.isInteger(id) ? await db.assetWeapon.findUnique({ where: { id } }) : null

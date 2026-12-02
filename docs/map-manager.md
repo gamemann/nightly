@@ -64,3 +64,5 @@ The status panel lists the available converters, the ones unavailable on this ma
 | `nightly maps upload FILE [--bin FILE] [--pack P] [--name N] [--note T] [--by USER]` | Add and convert a map. |
 | `nightly map-convert ...` | Conversion jobs, see [map-converter](map-converter.md). |
 | `nightly project map` | Link packs and maps to projects. |
+
+The list page carries the same "Last scanned" / STALE line as the Asset Manager (see docs/assets.md, Freshness). A map missing from the list means the audit job has not run since it was added: check that line, then `nightly start "RSI audit"`.
