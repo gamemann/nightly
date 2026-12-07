@@ -21,6 +21,9 @@ services:
       NIGHTLY_CLICKHOUSE_URL: ${NIGHTLY_CLICKHOUSE_URL:-http://127.0.0.1:8123}
       # The container runs in /app, so the default <cwd>/data/rsi-assets (thumbnails, glb cache) would be empty: point at the host checkout.
       NIGHTLY_ASSETS_DIR: ${NIGHTLY_ASSETS_DIR:-/home/core/projects/nightly/data/rsi-assets}
+      # Same for review clips and attachments: the default is <cwd>/data/..., i.e. /app/data in the image, which the panel's uid cannot create (EACCES on every review clip post).
+      NIGHTLY_REVIEWS: ${NIGHTLY_REVIEWS:-/home/core/projects/nightly/data/reviews}
+      NIGHTLY_ATTACH: ${NIGHTLY_ATTACH:-/home/core/projects/nightly/data/attachments}
     command: ["npx", "next", "start", "-H", "0.0.0.0", "-p", "${NIGHTLY_PORT:-3010}"]
     volumes: !override
       - /home:/home
