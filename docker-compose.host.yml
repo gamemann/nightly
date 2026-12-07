@@ -24,6 +24,8 @@ services:
       # Same for review clips and attachments: the default is <cwd>/data/..., i.e. /app/data in the image, which the panel's uid cannot create (EACCES on every review clip post).
       NIGHTLY_REVIEWS: ${NIGHTLY_REVIEWS:-/home/core/projects/nightly/data/reviews}
       NIGHTLY_ATTACH: ${NIGHTLY_ATTACH:-/home/core/projects/nightly/data/attachments}
+      # Run screenshots: the default <cwd>/archive/screenshots is /app/archive/screenshots in the image and does not exist on the host either.
+      NIGHTLY_MEDIA: ${NIGHTLY_MEDIA:-/home/core/projects/nightly/data/media}
     command: ["npx", "next", "start", "-H", "0.0.0.0", "-p", "${NIGHTLY_PORT:-3010}"]
     volumes: !override
       - /home:/home

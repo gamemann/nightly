@@ -316,7 +316,8 @@ function cmdReview() {
         return out(it, () => `review ${it.key} created (panel: /reviews)`)
     }
     if (sub === 'list') {
-        const rows = db.prepare("SELECT key, title, status FROM Item WHERE kind = 'review' ORDER BY id DESC").all()
+        // A withdrawn review (`nightly set KEY --status wontfix`, e.g. a test item) drops out of the list; --all shows it.
+        const rows = db.prepare(`SELECT key, title, status FROM Item WHERE kind = 'review' ${opt.all ? '' : "AND status != 'wontfix'"} ORDER BY id DESC`).all()
             .map((r) => ({ ...r, open: Rv.open(r.key).length }))
         return out(rows, () => rows.map((r) => `${r.key}  ${r.title}  (${r.open} weapons not good)`).join('\n') || '(no reviews)')
     }
