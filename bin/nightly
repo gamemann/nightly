@@ -44,6 +44,9 @@ case $cmd in
     assets|rsi)
         # scan/refresh walk every pack and run the audit tool: minutes, not seconds. Still bounded.
         case ${2:-} in scan|refresh|ingest|snapshot) limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;; esac ;;
+    perf)
+        # run/nightly execute a game's tools/perf.sh (a 20 s bench plus launch and profile, up to its own 1500 s cap): not a 60 s CLI call.
+        case ${2:-} in run|nightly) limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;; esac ;;
 esac
 if [ "$limit" != 0 ] && command -v timeout >/dev/null 2>&1; then
     exec timeout --kill-after=5 "$limit" "$node" --no-warnings "$here/nightly.mjs" "$@"
