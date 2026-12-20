@@ -27,6 +27,7 @@ import * as RG from '../lib/rsi-group.mjs'
 import * as US from '../lib/usage-store.mjs'
 import * as UQ from '../lib/usage-query.mjs'
 import * as UC from '../lib/usage-ch.mjs'
+import * as USH from '../lib/usage-ship.mjs'
 import { syncBlockers } from '../lib/rsi-blockers.mjs'
 import { agentLive } from '../lib/cli-agents.mjs'
 import { runTranscriptCommand, TRANSCRIPT_HELP } from '../lib/cli-transcripts.mjs'
@@ -143,6 +144,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets summary                                per-pack counts and average score
 ${TRANSCRIPT_HELP}
   usage ingest [--full] [--dir D] [--no-ch] [--resync]   read Claude Code transcripts (usageDirs setting, default ~/.claude/projects) into the usage tables; pushes to ClickHouse when enabled
+  usage export [--since ISO|VER]                rows (no text) as JSON lines, last line is the watermark   usage import [--no-ch]   upsert such lines from stdin
   usage summary [--days N] [--source ch]        tokens and estimated cost today/7d/30d/all
   usage top <project|session|agent_type|model|skill|tool|branch> [--days N] [--limit N] [--source ch]   biggest consumers
   usage cost [--days N]                         estimated cost by model     usage insights [--days N]   where the tokens go, with suggestions
@@ -475,6 +477,14 @@ async function cmdUsage() {
         const st = await US.ingest(db, { full: !!opt.full, dirsOverride: opt.dir ? [String(opt.dir)] : undefined, ch: !opt.noCh, resync: !!opt.resync })
         return out(st, () => `${st.changed}/${st.files} files changed in ${st.dirs} dirs; ${st.messages} messages, ${st.tools} tool rows, ${st.events} events` +
             (st.unreadable ? `; ${st.unreadable} unreadable (check usageDirs and permissions)` : '') + (st.ch ? `; clickhouse +${Object.values(st.ch).reduce((a, b) => a + b, 0)} rows` : '') + (st.chError ? `\nclickhouse failed (rows stay queued): ${st.chError}` : ''))
+    }
+    if (sub === 'export') {   // rows only, for `usage import` on the host that owns the DB; never message text
+        process.stdout.write(USH.exportLines(db, opt.since).join('\n') + '\n')
+        return
+    }
+    if (sub === 'import') {
+        const st = await USH.importLines(db, readStdin(), { ch: !opt.noCh })
+        return out(st, () => `imported ${st.messages} messages, ${st.tools} tool rows, ${st.events} events (${st.skipped} unchanged); watermark ${st.wm}` + (st.ch ? `; clickhouse +${Object.values(st.ch).reduce((a, b) => a + b, 0)} rows` : '') + (st.chError ? `\nclickhouse failed (rows stay queued): ${st.chError}` : ''))
     }
     if (sub === 'status') {
         const cfg = UC.publicConfig(US.chConfigFrom(db))
