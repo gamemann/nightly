@@ -11,6 +11,7 @@ mkdir -p "$dir"
 exec 9>"$dir/lock"
 flock -n 9 || { echo "usage-ship: another run holds the lock" >&2; exit 0; }
 export NIGHTLY_LOCAL=1 NIGHTLY_DB="$dir/scratch.db"
+[ -e "$NIGHTLY_DB" ] || node -e 'const {DatabaseSync}=require("node:sqlite");new DatabaseSync(process.env.NIGHTLY_DB).exec("CREATE TABLE IF NOT EXISTS Setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)")'
 wmf=$dir/watermark
 wm=$(cat "$wmf" 2>/dev/null || echo 0)
 "$here/bin/nightly" usage ingest --dir "$src" --no-ch >/dev/null
