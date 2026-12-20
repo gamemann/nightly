@@ -9,3 +9,8 @@ next-env.d.ts
 # Private, local-only repository of its own (screenshots, legacy files); not published.
 /archive/
 __pycache__/
+
+# Local leftovers: secrets backup, empty scratch DB, stale merged copy of heavy
+.env.bak-*
+/nightly.db
+scripts/heavy/heavy.merged
