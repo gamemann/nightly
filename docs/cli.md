@@ -174,7 +174,7 @@ The text below is `nightly help` verbatim.
 
 - `list` shows open items (in progress, review, queue, blocked) ordered by status then priority; standing checks only appear with `--kind check` or `--all` (use `nightly checks`).
 - `add` without `--key` makes a slug from the title (`spy-go-1` style). Default position is the bottom of its list; `add` defaults `--by nightly`.
-- `set --status done|wontfix` fills `completedAt`; moving back clears it.
+- `set --status done|wontfix` fills `completedAt`; moving back clears it. An item from game footage (setting `captureCloseKeys`) needs a note with `Capture:` and `Packs: name@version` lines before `done`; the refusal prints the form.
 - A check is due when `lastRunAt` is older than 20 h (nightly), 6.5 days (weekly) or 28 days (monthly).
 - `run finish`/`close-stale` store the report file truncated to ~200 KB. `close-stale` leaves runs whose process is still alive.
 - `run start` under `nightly exec` prints the run `exec` created (`NIGHTLY_RUN_ID`) instead of making a new one.
