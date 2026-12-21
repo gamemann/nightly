@@ -78,6 +78,7 @@ Docker-only variables (`NIGHTLY_PORT`, `NIGHTLY_BIND`, `NIGHTLY_CLICKHOUSE_*`, `
 | Usage | `usageChEnabled`, `usageChUrl`, `usageChDb`, `usageChUser`, `usageChPasswordEnv` | off | Optional ClickHouse mirror. |
 | Projects | `projectRoots` | none (set a colon-separated list) | Repo roots `project seed` scans. |
 | Projects | `sccPath`, `locRefreshHours` | none, 24 | Lines-of-code counter path and refresh (0 = by hand). |
+| Jobs | `jobMaxWaitS` | 1200 | Seconds a scheduled job may queue for a `heavy` slot; a job that gives up is recorded as skipped. `0` = no limit. |
 | Releases | `releasesRoots` | none (set a colon-separated list) | Repos whose `v*.*.*` tags `releases sync` imports. |
 | Feeds | `webProbeTargets`, `contentWeaponPacks` | none | Probe targets and weapon packs, set per workspace. |
 | Agents | `agentLeftHours`, `agentSourceCmd`, `agentSourceFile` | 12, none, none | Stale-agent cutoff and the unregistered-agent source. |

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Runner for a panel that does not live on the work box (2026-11-27: the panel moved to ph-tmc-dev,
-# the repos, Claude accounts and Godot stay on x-tmc-dev). Set NIGHTLY_RUNNER to this file in the
+# Runner for a panel that does not live on the work box (the panel can move;
+# the repos, Claude accounts and Godot stay on the work box). Set NIGHTLY_RUNNER to this file in the
 # panel's .env: `nightly exec` starts it as usual, and it runs the `run.sh` script prompt on
 # NIGHTLY_RUNNER_HOST over ssh with the same NIGHTLY_* variables. Output streams back into the run
 # log; the exit code is the script's. Stop from the panel (SIGTERM to this group) or a dropped
 # connection ends the remote process group too: the remote side kills it when ssh's stdin closes.
-#   NIGHTLY_RUNNER_HOST=core@10.50.0.112   NIGHTLY_RUNNER_KEY=/home/core/.ssh/x-tmc-dev
+#   NIGHTLY_RUNNER_HOST=user@work-box   NIGHTLY_RUNNER_KEY=/path/to/ssh-key
 #   NIGHTLY_RUNNER_ROOT=/home/core/projects/nightly (the checkout there; default: NIGHTLY_ROOT. Set it when the
 #                       panel runs in Docker, where NIGHTLY_ROOT is /app)
 set -uo pipefail
@@ -22,7 +22,7 @@ b64=$(printf '%s\n' "$body" | base64 -w0)
 
 envs="NIGHTLY_ROOT=$(printf %q "$root")"
 for v in NIGHTLY_RUN_ID NIGHTLY_SCHEDULE_ID NIGHTLY_SCHEDULE_NAME NIGHTLY_PROMPT NIGHTLY_INSTRUCTIONS \
-    NIGHTLY_MAX_TURNS NIGHTLY_TRIGGER NIGHTLY_MODEL; do
+    NIGHTLY_MAX_TURNS NIGHTLY_TRIGGER NIGHTLY_MODEL HEAVY_MAX_WAIT; do
     [ -n "${!v+x}" ] && envs+=" $v=$(printf %q "${!v}")"
 done
 
