@@ -103,7 +103,7 @@ The text below is `nightly help` verbatim.
   crash list|add|edit|delete|summary|set|scan [--from FILE|-] [--game G] [--signature S] [--version V] [--platform P] [--count N] [--status open|fixed|ignored]
   crash scan [--logs DIR,DIR] [--no-journal] [--since 90d]   import engine crash dumps and OOM kills as absolute counts (idempotent; run as the user owning the logs)
   web (alias webcheck) list|add|edit|delete|budget|probe|summary --game G --metric M [--value N] [--max N --unit U] [--url U] [--commit C]     bundle size, web vitals, uptime as budgeted series
-  playtest record --game G --from-soak <file|-> [--mode M] [--build B] | --map M --bots N --duration_s S --result pass|fail --crashes N --avg_fps F   post one unattended bot run (tester bots); idempotent
+  playtest record --game G --from-soak <file|-> [--mode M] [--build B] [--strict: exit 1 fail or crash, 2 no report] | --map M --bots N --duration_s S --result pass|fail --crashes N --avg_fps F   post one unattended bot run (tester bots); idempotent
   playtest import-perf                          every perf run with bots becomes a bot playtest (history; idempotent)
   playtest list|add|edit|delete|summary --game G [--build B] [--tester T] [--rating 1-5] [--tags a,b] [--text T]
   content scan [--packs game=dir,...]            read the weapon definitions of each game's weapon pack (setting contentWeaponPacks) into stats: damage, max_range, spread, magazine, fire_rate_rpm; bands are never invented
