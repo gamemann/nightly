@@ -28,7 +28,7 @@ The text below is `nightly help` verbatim.
   list [--status a,b] [--kind a,b] [--all]      open items (or --all), by status then priority
   show <key>                                    full body + notes
   add --title T [--key K] [--kind task|issue|check|study] [--body B | --body-file F | stdin]
-      [--repos a,b | --project slug,slug] [--done-when ..] [--status S] [--cadence C]
+      [--repos a,b | --project slug,slug] --done-when .. (required for task, issue) [--status S] [--cadence C]
       [--priority N | --top | --after KEY] [--by <owner>|nightly|session (owner = NIGHTLY_OWNER)]
   set <key> [--status S] [--priority N | --top | --after KEY] [--title ..] [--body B | --body-file F]
       [--repos .. | --project slug,slug (one or more projects)] [--done-when ..] [--kind ..] [--cadence ..]

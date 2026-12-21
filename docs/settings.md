@@ -60,6 +60,8 @@ Docker-only variables (`NIGHTLY_PORT`, `NIGHTLY_BIND`, `NIGHTLY_CLICKHOUSE_*`, `
 | Perf | `perfMaxShotsPerRun` | 30 | Screenshots kept per run. |
 | Perf | `perfRetentionDays`, `perfRetentionRuns` | 0 | Retention of raw runs. |
 | Perf | `perfMaxFunctions` | 0 | Functions stored per run (0 = all). |
+| Queue | `filerMaxItemsPerRun` | 5 | New items one automated filer (perf run, RSI board, release sync, check scripts) may add per run; the rest follow on later runs. `0` = no limit. |
+| Queue | `reviewAgeDays` | 7 | `nightly brief` lists items untouched in review for this long first. `0` = off. |
 | Perf | `perfBreachItems` | 1 | `0` stops budget breaches filing queue items. |
 | Perf | `perfNightlyAt` | `03:40` | Daily time for `perf nightly`; empty = off. |
 | Perf | `perfRequireToken` | 0 | `1` demands an ingest token even when none is issued. |

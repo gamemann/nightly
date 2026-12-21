@@ -11,6 +11,8 @@ import * as P from '../lib/prompts.mjs'
 import * as Rv from '../lib/review.mjs'
 import * as R from '../lib/runner.mjs'
 import * as S from '../lib/store.mjs'
+import * as FL from '../lib/filers.mjs'
+import * as B from '../lib/brief.mjs'
 import * as P_ from '../lib/perf.mjs'
 import * as PS from '../lib/perf-store.mjs'
 import * as PR from '../lib/perf-run.mjs'
@@ -96,7 +98,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   list [--status a,b] [--kind a,b] [--all]      open items (or --all), by status then priority
   show <key>                                    full body + notes
   add --title T [--key K] [--kind task|issue|check|study] [--body B | --body-file F | stdin]
-      [--repos a,b | --project slug,slug] [--done-when ..] [--status S] [--cadence C]
+      [--repos a,b | --project slug,slug] --done-when .. (required for task, issue) [--status S] [--cadence C]
       [--priority N | --top | --after KEY] [--by <owner>|nightly|session (owner = NIGHTLY_OWNER)]
   set <key> [--status S] [--priority N | --top | --after KEY] [--title ..] [--body B | --body-file F]
       [--repos .. | --project slug,slug (one or more projects)] [--done-when ..] [--kind ..] [--cadence ..]
@@ -257,6 +259,10 @@ function bodyOpt(allowStdin) {
 
 function cmdAdd() {
     const title = opt.title ?? (pos.length ? pos.join(' ') : die('add --title T'))
+    let doneWhen
+    try { doneWhen = FL.doneWhenFor({ key: opt.key, kind: opt.kind, doneWhen: opt.doneWhen }) } catch (e) { die(e.message) }
+    const over = FL.overCap(db, opt.key)
+    if (over) return out({ skipped: true, key: opt.key, filer: over }, () => `skipped ${opt.key}: ${over} already added ${FL.filerCap(db)} items in the last hour (setting filerMaxItemsPerRun)`)
     const it = S.addItem(db, {
         title: String(title),
         key: opt.key,
@@ -265,7 +271,7 @@ function cmdAdd() {
         body: bodyOpt(true),
         repos: csv(opt.repos)?.join(', '),
         projects: csv(opt.project),
-        doneWhen: opt.doneWhen,
+        doneWhen,
         cadence: opt.cadence,
         addedBy: opt.by ?? 'nightly',
         where: where(),
@@ -693,10 +699,11 @@ function cmdBrief() {
     const by = (st) => db.prepare('SELECT * FROM Item WHERE status = ? AND kind != ? ORDER BY priority, id').all(st, 'check')
     const inProgress = by('in_progress')
     const review = by('review')
+    const { aged, fresh } = B.splitReview(review, B.reviewAgeDays(db))
     const blocked = by('blocked')
     const queue = by('queue')
     const last = db.prepare("SELECT id, startedAt, status, summary FROM Run WHERE status != 'running' ORDER BY startedAt DESC, id DESC LIMIT 1").get()
-    if (J) return out({ doRun, dueChecks: due, inProgress, review, blocked: blocked.map((b) => b.key), queue: queue.slice(0, 15), queueTotal: queue.length, lastRun: last ?? null }, () => '')
+    if (J) return out({ doRun, dueChecks: due, inProgress, review, reviewAged: aged.map((r) => ({ key: r.key, days: r.days })), blocked: blocked.map((b) => b.key), queue: queue.slice(0, 15), queueTotal: queue.length, lastRun: last ?? null }, () => '')
     const L = [`nightly brief ${S.local(S.now())}   doRun=${doRun}   (details: nightly show <key>)`]
     if (last) L.push(`last run #${last.id} ${day(last.startedAt)} ${last.status}: ${clip(last.summary.replace(/\s+/g, ' '), 300)}`)
     L.push('', `DUE CHECKS (${due.length})`)
@@ -706,7 +713,8 @@ function cmdBrief() {
     }
     const short = (it) => `- [${it.key}] ${it.title}${it.repos ? `  {${clip(it.repos, 80)}}` : ''}`
     if (inProgress.length) L.push('', `IN PROGRESS (${inProgress.length})`, ...inProgress.map(short))
-    if (review.length) L.push('', `REVIEW (${review.length})`, ...review.map(short))
+    if (review.length) L.push('', `REVIEW (${review.length}${aged.length ? `, ${aged.length} untouched for ${B.reviewAgeDays(db)}+ days: decide these first` : ''})`,
+        ...aged.map((it) => `${short(it)}  [${it.days} days]`), ...fresh.map(short))
     L.push('', `QUEUE (top ${Math.min(15, queue.length)} of ${queue.length}, in order)`)
     for (const it of queue.slice(0, 15)) {
         L.push(short(it))
