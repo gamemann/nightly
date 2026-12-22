@@ -2,7 +2,7 @@
 # map-originals.sh: give every converted map its original (the source BSP with its own textures and models) in the Map Manager's Original tab.
 # Run it on the host with the map checkouts, after the map scan is stored (rsi-audit.sh); only new or changed originals are built.
 #   1 plan    here: which BSP each map on the board came from
-#   2 ship    copy the BSPs the build host lacks, named by sha256
+#   2 ship    copy the BSPs the build host lacks, named by sha256, with the materials/ and models/ unpacked beside them (<sha256>/)
 #   3 build   there: BSP -> <asset directory>/map-originals/<sha256>.glb (scripts/map-originals.mjs)
 #   4 ingest  attach them to the map rows, then print the coverage: one FLAG line per map without a BSP, unbuilt, or missing materials or models
 # The originals are other people's work, for reference behind the panel's login: they stay in the asset directory, never in a repo, a pack or a CDN.
@@ -51,7 +51,7 @@ step() { q "${vars[@]}" node --no-warnings "$repo/scripts/map-originals.mjs" "$@
 there "umask 002; mkdir -p $(q "$work/bsp" "$MAP_ORIGINALS_STORE") && cat > $(q "$work/plan.json")" <"$tmp/plan.json" || fail "cannot reach the build host"
 there "$(step todo "$work/plan.json" "$MAP_ORIGINALS_STORE")" >"$tmp/todo" || fail "the build host cannot list its originals"
 if [ -s "$tmp/todo" ]; then
-    # hash-named links to the files, so the copy carries the name the store uses
+    # hash-named links to the files and their loose content, so the copy carries the name the store uses
     mkdir "$tmp/bsp"
     python3 -I - "$tmp" <<'PY' || fail "cannot prepare the copy"
 import json, os, sys
@@ -59,9 +59,11 @@ t = sys.argv[1]; want = set(open(t + "/todo").read().split())
 for e in json.load(open(t + "/plan.json"))["entries"]:
     p = "%s/bsp/%s.bsp" % (t, e.get("sha"))
     if e.get("sha") in want and not os.path.lexists(p): os.symlink(e["file"], p)
+    if e.get("sha") in want and e.get("content") and not os.path.lexists(p[:-4]): os.symlink(e["content"]["dir"], p[:-4])
 PY
-    if [ -n "$host" ]; then rsync -rLt --size-only --partial -e "ssh -o BatchMode=yes ${MAP_ORIGINALS_SSH:-}" "$tmp/bsp/" "$host:$work/bsp/" || fail "copying the BSPs failed"
-    else rsync -rLt --size-only "$tmp/bsp/" "$work/bsp/" || fail "copying the BSPs failed"; fi
+    only=(--include='/*.bsp' --include='/*/' --include='/*/[Mm]aterials/***' --include='/*/[Mm]odels/***' --exclude='*')
+    if [ -n "$host" ]; then rsync -rLt --size-only --partial "${only[@]}" -e "ssh -o BatchMode=yes ${MAP_ORIGINALS_SSH:-}" "$tmp/bsp/" "$host:$work/bsp/" || fail "copying the BSPs failed"
+    else rsync -rLt --size-only "${only[@]}" "$tmp/bsp/" "$work/bsp/" || fail "copying the BSPs failed"; fi
     there "${MAP_ORIGINALS_NICE:-nice -n 15} $(step build "$work/plan.json" "$work/bsp" "$MAP_ORIGINALS_STORE")" || echo "map-originals: some originals failed; they are listed below" >&2
 fi
 "$nightly" assets originals-ingest - <"$tmp/plan.json" || fail "the ingest failed"

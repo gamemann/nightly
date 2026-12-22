@@ -41,7 +41,7 @@ The `mapOriginal*` keys are per-source config of an asset source (`nightly asset
 
 ## Originals
 
-`scripts/map-originals.sh` gives each converted map its original: the source BSP with the textures and models packed in it or shipped with its game. Run it on the host with the map checkouts after the map scan is stored. It builds only new or changed originals, so it can follow every scan.
+`scripts/map-originals.sh` gives each converted map its original: the source BSP with the textures and models packed in it, unpacked beside it (an addon's `materials/` and `models/`), or shipped with its game. Run it on the host with the map checkouts after the map scan is stored. It builds only new or changed originals, so it can follow every scan.
 
 | Step | What it does |
 | --- | --- |

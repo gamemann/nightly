@@ -5,7 +5,8 @@
 //                                          Searches every source's mapOriginalRoots plus MAP_ORIGINAL_ROOTS (colon list); MAP_ORIGINALS_HASHES
 //                                          names a file that keeps the hashes between runs.
 //   todo  <plan.json> <store>              host with the store: the sha256 of each original that is missing or out of date, one a line
-//   build <plan.json> <bsp dir> <store>    host with the game content: builds those, from <bsp dir>/<sha256>.bsp. Exit 1 when one failed.
+//   build <plan.json> <bsp dir> <store>    host with the game content: builds those, from <bsp dir>/<sha256>.bsp and the map's own loose files in
+//                                          <bsp dir>/<sha256>/ (materials/, models/), when the plan names some. Exit 1 when one failed.
 //   env for todo and build: MAP_CONVERTER (the converter's bsp.py), MAP_GAME_CONTENT (directory of the games' content), MAP_EXTRA_CONTENT (colon list),
 //   MAP_ORIGINALS_WORK (scratch, default a temp directory), MAP_ORIGINALS_JOBS (4), MAP_ORIGINALS_MEM_KB (address-space cap of a converter run,
 //   0 = none), MAP_ORIGINALS_TEX_MAX (1024), MAP_ORIGINALS_TEX_BUDGET_MB (256)
@@ -27,11 +28,14 @@ const setup = () => {
     const basegame = env.MAP_GAME_CONTENT ?? '', contentDirs = list(env.MAP_EXTRA_CONTENT)
     return { bspPy, basegame, contentDirs, content: contentKey([basegame, ...contentDirs]), format: converterFormat(bspPy) }
 }
-const todo = (plan, store, s) => [...new Set(plan.entries.map((e) => e.sha).filter(Boolean))].filter((sha) => {
+/** The settings for one original: what is loose beside its BSP counts as content too, so a map is built again when that changes. */
+const forMap = (s, key) => (key ? { ...s, content: `${s.content}+${key}` } : s)
+const keys = (plan) => new Map(plan.entries.filter((e) => e.content).map((e) => [e.sha, e.content.key]))
+const todo = (plan, store, s, beside = keys(plan)) => [...new Set(plan.entries.map((e) => e.sha).filter(Boolean))].filter((sha) => {
     const f = path.join(store, `${sha}.json`)
     let rec = null
     try { rec = json(f) } catch { /* not built */ }
-    return !isCurrent(rec, s) || (!rec.error && !existsSync(path.join(store, `${sha}.glb`)))
+    return !isCurrent(rec, forMap(s, beside.get(sha))) || (!rec.error && !existsSync(path.join(store, `${sha}.glb`)))
 })
 
 if (cmd === 'plan') {
@@ -54,13 +58,13 @@ if (cmd === 'plan') {
     const l = todo(json(args[0]), args[1], setup())
     if (l.length) process.stdout.write(l.join('\n') + '\n')
 } else if (cmd === 'build') {
-    const s = setup(), [planFile, bspDir, store] = args, shas = todo(json(planFile), store, s), jobs = Math.max(1, Number(env.MAP_ORIGINALS_JOBS) || 4)
+    const s = setup(), [planFile, bspDir, store] = args, plan = json(planFile), beside = keys(plan), shas = todo(plan, store, s, beside), jobs = Math.max(1, Number(env.MAP_ORIGINALS_JOBS) || 4)
     const work = env.MAP_ORIGINALS_WORK || mkdtempSync(path.join(os.tmpdir(), 'map-originals-'))
     mkdirSync(work, { recursive: true })
     let bad = 0, n = 0
     // one process per original: a map that exhausts its memory takes down only itself
     const one = (sha) => new Promise((done) => {
-        const p = spawn(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), 'one', sha, path.join(bspDir, `${sha}.bsp`), store], { env: { ...env, MAP_ORIGINALS_WORK: work }, stdio: ['ignore', 'inherit', 'inherit'] })
+        const p = spawn(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), 'one', sha, path.join(bspDir, `${sha}.bsp`), store, beside.get(sha) ?? ''], { env: { ...env, MAP_ORIGINALS_WORK: work }, stdio: ['ignore', 'inherit', 'inherit'] })
         p.on('close', (code) => { n++; if (code) { bad++; say(`${sha.slice(0, 12)} failed (${n}/${shas.length})`) } done() })
     })
     const queue = [...shas]
@@ -68,10 +72,11 @@ if (cmd === 'plan') {
     say(`${shas.length - bad} built, ${bad} failed`)
     process.exitCode = bad ? 1 : 0
 } else if (cmd === 'one') {
-    const [sha, bsp, store] = args, s = setup(), work = env.MAP_ORIGINALS_WORK
+    const [sha, bsp, store, key] = args, s = forMap(setup(), key), loose = bsp.replace(/\.bsp$/, ''), work = env.MAP_ORIGINALS_WORK
     if (!existsSync(bsp)) { say(`${sha.slice(0, 12)}: ${bsp} is not here`); process.exit(1) }
+    if (key && !existsSync(loose)) { say(`${sha.slice(0, 12)}: ${loose} is not here`); process.exit(1) }
     const r = buildOriginal(sha, bsp, store, {
-        ...s, workDir: path.join(work, 'out'), cacheDir: path.join(work, 'cache'), memKb: Number(env.MAP_ORIGINALS_MEM_KB) || 0,
+        ...s, contentDirs: [...(key ? [loose] : []), ...s.contentDirs], workDir: path.join(work, 'out'), cacheDir: path.join(work, 'cache'), memKb: Number(env.MAP_ORIGINALS_MEM_KB) || 0,
         texMax: Number(env.MAP_ORIGINALS_TEX_MAX) || 1024, texBudgetMb: Number(env.MAP_ORIGINALS_TEX_BUDGET_MB) || 256,
     })
     if (r.error) say(`${sha.slice(0, 12)}: ${r.error}`)
