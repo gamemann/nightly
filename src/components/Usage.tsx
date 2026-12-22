@@ -33,6 +33,7 @@ export function Usage() {
         <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
             <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-[15px] font-semibold tracking-tight">Usage</h1>
+                <Link href="/usage/tasks" className="rounded bg-hover px-1.5 text-[11px] text-sky-300 hover:underline">Task time</Link>
                 <Link href="/usage/github" className="rounded bg-hover px-1.5 text-[11px] text-sky-300 hover:underline">GitHub API</Link>
                 <span className="rounded bg-hover px-1.5 text-[11px] text-muted">{state.data?.source === "ch" ? "ClickHouse" : state.data?.source === "sqlite" ? "local sqlite" : "no data yet"}</span>
                 {state.data?.lastIngestAt && <span className="text-[11px] text-muted">ingested {ago(state.data.lastIngestAt)}</span>}
@@ -266,7 +267,7 @@ function Config({ s }: { s: RouterOutputs["usage"]["state"] }) {
             <div className="mt-3 text-muted">ClickHouse: {s.clickhouse.enabled ? "enabled" : "off"} · {s.clickhouse.url} · db {s.clickhouse.db} · user {s.clickhouse.user} · password env {s.clickhouse.passwordEnv} ({s.clickhouse.passwordSet ? "set" : "not set"})</div>
             <div className="mt-2 flex flex-wrap items-center gap-1">
                 <select className={input} value={k} onChange={(e) => { setK(e.target.value); setV(s.settings[e.target.value] ?? "") }}>
-                    {["usageChEnabled", "usageChUrl", "usageChDb", "usageChUser", "usageChPasswordEnv", "usageDirs", "usageProjectMode", "usageAutoIngestMinutes", "usagePollMin", "usageBigResultTokens"].map((x) => <option key={x}>{x}</option>)}
+                    {["usageChEnabled", "usageChUrl", "usageChDb", "usageChUser", "usageChPasswordEnv", "usageDirs", "usageProjectMode", "usageAutoIngestMinutes", "usagePollMin", "usageBigResultTokens", "usageIdleGapMin"].map((x) => <option key={x}>{x}</option>)}
                 </select>
                 <input className={`${input} w-72`} value={v} placeholder="value" onChange={(e) => setV(e.target.value)} />
                 <button className={btn} disabled={setSetting.isPending} onClick={() => setSetting.mutate({ key: k, value: v })}>Set</button>

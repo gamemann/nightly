@@ -30,6 +30,7 @@ import * as US from '../lib/usage-store.mjs'
 import * as UQ from '../lib/usage-query.mjs'
 import * as UC from '../lib/usage-ch.mjs'
 import * as USH from '../lib/usage-ship.mjs'
+import * as UT from '../lib/usage-task.mjs'
 import { syncBlockers } from '../lib/rsi-blockers.mjs'
 import { agentLive } from '../lib/cli-agents.mjs'
 import { runTranscriptCommand, TRANSCRIPT_HELP } from '../lib/cli-transcripts.mjs'
@@ -472,7 +473,7 @@ const fmtTok = (n) => (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1
 const usd = (x) => '$' + (x ?? 0).toFixed(2)
 
 async function cmdUsage() {
-    const sub = pos.shift() ?? die('usage ingest|summary|top|cost|insights|status|ch-setup')
+    const sub = pos.shift() ?? die('usage ingest|summary|top|cost|tasks|insights|status|ch-setup')
     US.ensure(db)
     const prices = US.prices(db)
     const days = opt.days === undefined ? 0 : int(opt.days, '--days')
@@ -490,7 +491,7 @@ async function cmdUsage() {
     }
     if (sub === 'import') {
         const st = await USH.importLines(db, readStdin(), { ch: !opt.noCh })
-        return out(st, () => `imported ${st.messages} messages, ${st.tools} tool rows, ${st.events} events (${st.skipped} unchanged); watermark ${st.wm}` + (st.ch ? `; clickhouse +${Object.values(st.ch).reduce((a, b) => a + b, 0)} rows` : '') + (st.chError ? `\nclickhouse failed (rows stay queued): ${st.chError}` : ''))
+        return out(st, () => `imported ${st.messages} messages, ${st.tools} tool rows, ${st.events} events, ${st.tasks} tasks (${st.skipped} unchanged); watermark ${st.wm}` + (st.ch ? `; clickhouse +${Object.values(st.ch).reduce((a, b) => a + b, 0)} rows` : '') + (st.chError ? `\nclickhouse failed (rows stay queued): ${st.chError}` : ''))
     }
     if (sub === 'status') {
         const cfg = UC.publicConfig(US.chConfigFrom(db))
@@ -516,6 +517,12 @@ async function cmdUsage() {
     if (sub === 'cost') {
         const r = await UQ.breakdown(be, prices, 'model', { since })
         return out(r, () => r.rows.map((x) => `${clip(x.key, 38).padEnd(38)} ${usd(x.cost).padStart(10)} ${fmtTok(x.total).padStart(8)} tokens`).join('\n') + `\ntotal ${usd(r.cost)} (estimate)`)
+    }
+    if (sub === 'tasks') {
+        const r = await UT.taskReport(be, { since, idleGapMin: US.setting(db, 'usageIdleGapMin') })
+        const min = (n) => n.toFixed(1).padStart(8)
+        return out(r, () => `${'type'.padEnd(20)} count   median      p90  (active minutes)\n` + r.types.map((t) => `${t.type.padEnd(20)} ${String(t.count).padStart(5)} ${min(t.median)} ${min(t.p90)}`).join('\n') +
+            '\n\n' + r.items.slice(0, opt.limit ? int(opt.limit, '--limit') : 15).map((i) => `${clip(i.key, 38).padEnd(38)} ${i.type.padEnd(20)} ${String(i.count).padStart(3)} runs ${min(i.total)} min`).join('\n'))
     }
     if (sub === 'insights') {
         const r = await UQ.insights(be, prices, { since, pollMin: US.setting(db, 'usagePollMin'), bigResultTokens: US.setting(db, 'usageBigResultTokens') })

@@ -58,6 +58,7 @@ export const NAV: NavSection[] = [
     {
         key: 'usage', title: 'Usage', perm: 'usage.view', links: [
             { href: '/usage', label: 'Claude & transcripts', icon: 'Σ', perm: 'usage.view', exact: true },
+            { href: '/usage/tasks', label: 'Task time', icon: '⏲', perm: 'usage.view' },
             { href: '/usage/github', label: 'GitHub API', icon: '⌥', perm: 'usage.view' },
         ],
     },

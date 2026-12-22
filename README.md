@@ -247,6 +247,7 @@ Standing checks with a cadence (nightly, every 2 days, weekly, monthly). A check
 | `usageProjectMode` | `basename` | `basename`, `hash` or `none`. |
 | `usagePollMin` | 8 | A repeated wait-and-check inside this many minutes counts as polling. |
 | `usageBigResultTokens` | 8000 | Threshold for a "big result". |
+| `usageIdleGapMin` | 10 | Task times leave out silent gaps longer than this many minutes (0 = keep all). |
 
 The GitHub API page shows the shared rate-limit budget so agents back off before it runs out.
 

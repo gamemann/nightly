@@ -77,7 +77,7 @@ Docker-only variables (`NIGHTLY_PORT`, `NIGHTLY_BIND`, `NIGHTLY_CLICKHOUSE_*`, `
 | Perf | `perfOffenderItems` | 1 | `0` turns offender items off. |
 | RSI | `rsiRefreshHours` | 6 | How often `tick` runs `rsi refresh`. |
 | RSI | `rsiAuditScript`, `rsiAuditDir`, `rsiTiers`, `rsiStaleDays` (30), `rsiCensusDir`, `rsiMeshBudget`, `rsiAlphaBoxBudget` | see [panel](panel.md#rsi-board) | Audit tool, output, tiers and map budgets. |
-| Usage | `usageDirs`, `usageProjectMode`, `usageAutoIngestMinutes`, `usagePollMin` (8), `usageBigResultTokens` (8000), `usagePrices` | see [usage](usage.md) | Transcript reading and price estimates. |
+| Usage | `usageDirs`, `usageProjectMode`, `usageAutoIngestMinutes`, `usagePollMin` (8), `usageBigResultTokens` (8000), `usageIdleGapMin` (10), `usagePrices` | see [usage](usage.md) | Transcript reading and price estimates. |
 | Usage | `usageChEnabled`, `usageChUrl`, `usageChDb`, `usageChUser`, `usageChPasswordEnv` | off | Optional ClickHouse mirror. |
 | Projects | `projectRoots` | none (set a colon-separated list) | Repo roots `project seed` scans. |
 | Projects | `sccPath`, `locRefreshHours` | none, 24 | Lines-of-code counter path and refresh (0 = by hand). |

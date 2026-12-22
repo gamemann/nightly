@@ -6,13 +6,14 @@ import { z } from 'zod'
 import { chConfig, chPing, chQuery, publicConfig } from '../../lib/usage-ch.mjs'
 import { type Backend, breakdown, insights, series, sessions, totals } from '../../lib/usage-query.mjs'
 import { parsePrices } from '../../lib/usage-price.mjs'
+import { IDLE_GAP_MIN, taskReport } from '../../lib/usage-task.mjs'
 import { paged, offsetOf } from '../lib/paging'
 import { procedure, router } from './trpc'
 
 // Reads only: Prisma raw SQL on the local usage tables, or ClickHouse over HTTP when it is enabled and reachable. Every write
 // (ingest, schema) is `bin/nightly usage ...`. The panel never opens SQLite itself and never sees the ClickHouse password's value.
 const execp = promisify(execFile)
-const DEFAULTS = { usageDirs: '', usageProjectMode: 'basename', usageAutoIngestMinutes: '0', usagePollMin: '8', usageBigResultTokens: '8000', usagePrices: '' }
+const DEFAULTS = { usageDirs: '', usageProjectMode: 'basename', usageAutoIngestMinutes: '0', usagePollMin: '8', usageBigResultTokens: '8000', usageIdleGapMin: String(IDLE_GAP_MIN), usagePrices: '' }
 const num = (v: string | undefined, d: number) => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : d)
 
 export async function usageIngest(args: string[] = []) {
@@ -84,6 +85,18 @@ export const usageRouter = router({
             source: b.kind, tables: b.kind !== 'none', rows, lastIngestAt: last?.value ?? null, clickhouse: publicConfig(b.cfg), chError: b.chError,
             settings: b.s, prices: prices(b.s),
         }
+    }),
+    /** Active minutes per task type and per map/item. Null until the task table exists (first ingest or import). Always the sqlite copy. */
+    tasks: procedure.input(z.object({ days: z.number().int().min(0).max(3650).default(30), type: z.string().max(40).default(''), page: z.number().int().min(1).default(1), size: z.number().int().min(1).max(500).default(100) })).query(async ({ ctx, input }) => {
+        const has = (await ctx.db.$queryRawUnsafe(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'usage_task'`)) as unknown[]
+        if (!has.length) return null
+        const s = await settings(ctx)
+        const idleGapMin = num(s.usageIdleGapMin, IDLE_GAP_MIN)
+        const r = await cached(`tasks:${input.days}:${idleGapMin}`, () => taskReport({ q: (sql) => ctx.db.$queryRawUnsafe(sql) as Promise<Record<string, any>[]> }, { since: since(input.days), idleGapMin }), 60_000)
+        const list = input.type ? r.tasks.filter((t) => t.type === input.type) : r.tasks
+        const off = offsetOf(list.length, input)
+        const items = input.type ? r.items.filter((i) => i.type === input.type) : r.items
+        return { idleGapMin, types: r.types, items: items.slice(0, 100), itemCount: items.length, tasks: paged(list.slice(off, off + input.size), list.length, input) }
     }),
     overview: procedure.input(common.extend({ unit: z.enum(['day', 'hour']).default('day') })).query(async ({ ctx, input }) => {
         const b = await backend(ctx, input.source)

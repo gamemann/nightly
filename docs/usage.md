@@ -33,3 +33,7 @@ scripts/claude-usage.sh --check 80 90
 ```
 
 Claude Code has no documented way to read plan usage outside its interactive `/usage` screen, so the script reads the rate-limit event `claude -p` reports before its answer, and falls back to looser parses if that format changes. When nothing usable comes back, it saves the raw output to `data/usage-probe-last.jsonl` (or `CLAUDE_USAGE_DEBUG_FILE`) for fixing the parse.
+
+## Task time
+
+`/usage/tasks` (CLI `nightly usage tasks [--days N]`) shows count, median and p90 ("slowest 10%") active minutes per task type, plus totals per map or Nightly item. The ingest writes one `usage_task` row per subagent from its `meta.json` description; the hourly `scripts/usage-ship.sh` ships it with the other rows, and the first run after an upgrade fills in every transcript still on disk. Only the description, type, key and queue-wait numbers move; the prompt is read to find a key and dropped. Active time leaves out gaps after a waiting call (sleep, Monitor), gaps over `usageIdleGapMin` and `heavy` queue waits. After changing the typing rules, run `usage ingest --full` against the scratch DB and reset the ship watermark. Update the panel host before the host that ships: an older import rejects the new table.
