@@ -27,7 +27,7 @@ export type DetailData = {
         sounds?: { name: string; len: number; rate: number; bytes: number; channels?: number; format?: string; event?: string; game?: string; kind?: string; synth?: string; file?: string; max_distance?: number; concurrent?: number; source?: string }[]
         compare?: { status: string; pack?: string; weapon_id?: string; diff?: string[] }
         flags?: { code: string; severity: string; msg: string }[]
-        map?: { original?: { source?: string; tris?: number; surfaces?: number; error?: string; textured?: number; noTexture?: string[]; noTextureCount?: number }; layout: string; tris: number; surfaces: number; materials: number; textured: number; untextured: number; untexturedTris: number; missingTextures: string[]; missingTextureCount: number; mappedMaterials?: number; props?: number; propsPlaced?: number; propsMissing?: number; missingModels?: string[]; textureMb?: number; textureMax?: number; spawns: number; hulls: number; triggers: number; chunks: number; bounds?: { min: number[]; max: number[] } | null }
+        map?: { original?: { source?: string; game?: string; tris?: number; surfaces?: number; error?: string; none?: string; materials?: number; textured?: number; noTexture?: string[]; noTextureCount?: number; models?: number; placements?: number; placementsDrawn?: number; missingModels?: string[]; missingModelCount?: number }; layout: string; tris: number; surfaces: number; materials: number; textured: number; untextured: number; untexturedTris: number; missingTextures: string[]; missingTextureCount: number; mappedMaterials?: number; props?: number; propsPlaced?: number; propsMissing?: number; missingModels?: string[]; textureMb?: number; textureMax?: number; spawns: number; hulls: number; triggers: number; chunks: number; bounds?: { min: number[]; max: number[] } | null }
     }
 }
 export type ReviewHit = { key: string; title: string; verdict: string; note: string; media: { slot: string; variant: string; label: string; file: string; waveform?: string; strip?: string; poster?: string }[] }
@@ -169,7 +169,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
                     <div className="mt-2">
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                             <Stat k="surfaces" v={x.map.surfaces} /><Stat k="culling chunks" v={x.map.chunks} /><Stat k="spawns" v={x.map.spawns} /><Stat k="collision hulls" v={x.map.hulls} /><Stat k="trigger zones" v={x.map.triggers} />
-                            <Stat k="untextured" v={`${x.map.untextured} of ${x.map.surfaces}`} />{x.map.original && <Stat k="original" v={x.map.original.error ? "failed" : `${x.map.original.source ?? ""} ${(x.map.original.tris ?? 0).toLocaleString("en-GB")} tris`} />}{x.map.props ? <Stat k="props placed" v={`${x.map.propsPlaced ?? 0} of ${x.map.props}`} /> : null}{x.map.textureMax ? <Stat k="texture budget" v={`${x.map.textureMax}px, ${x.map.textureMb} MB`} /> : null}
+                            <Stat k="untextured" v={`${x.map.untextured} of ${x.map.surfaces}`} />{x.map.original && <Stat k="original" v={x.map.original.none ? "none" : x.map.original.error ? "failed" : `${x.map.original.source ?? ""} ${(x.map.original.tris ?? 0).toLocaleString("en-GB")} tris`} />}{x.map.props ? <Stat k="props placed" v={`${x.map.propsPlaced ?? 0} of ${x.map.props}`} /> : null}{x.map.textureMax ? <Stat k="texture budget" v={`${x.map.textureMax}px, ${x.map.textureMb} MB`} /> : null}
                         </div>
                         {(x.map.missingModels?.length ?? 0) > 0 && <div className="mt-2 text-[12px] text-dim"><span className="text-muted">props without a model ({x.map.propsMissing}): </span><span className="font-mono">{x.map.missingModels!.join(", ")}</span></div>}
                         {x.map.missingTextureCount > 0 && <div className="mt-2 text-[12px] text-dim"><span className="text-muted">materials without a texture file ({x.map.missingTextureCount}): </span><span className="font-mono">{x.map.missingTextures.join(", ")}{x.map.missingTextureCount > x.map.missingTextures.length ? ", ..." : ""}</span></div>}
@@ -277,7 +277,7 @@ function OriginalPane({ d }: { d: DetailData }) {
     const [info, setInfo] = useState<OrigInfo | null>(null)
     const ok = !!o && !o.error
     useEffect(() => { if (ok) void fetch(`/api/assets/original/${d.id}`).then((r) => r.json()).then(setInfo).catch(() => setInfo({ materials: [], meshes: 0, nodes: 0, images: 0, error: "failed to load" })) }, [d.id, ok])
-    if (!ok) return <div className="mt-4 rounded-lg border border-line p-6 text-center text-[12px] text-muted">{o?.error ? `The original failed to convert: ${o.error}` : "No original source map (BSP) was found for this map, so there is nothing to show."}</div>
+    if (!ok) return <div className="mt-4 rounded-lg border border-line p-6 text-center text-[12px] text-muted">{o?.none ? `No original to show: ${o.error}.` : o?.error ? `The original failed to convert: ${o.error}` : "The originals job has not run for this map yet."}</div>
     const hex = (c: number[] | null) => c ? `rgb(${c.slice(0, 3).map((v) => Math.round(Math.pow(Math.min(1, v), 1 / 2.2) * 255)).join(",")})` : "transparent"
     return (
         <>
@@ -285,13 +285,19 @@ function OriginalPane({ d }: { d: DetailData }) {
                 <AssetViewer url={fileUrl(d.id, "orig", 0)} map />
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                     <Stat k="source" v={o.source ?? "-"} /><Stat k="triangles" v={(o.tris ?? 0).toLocaleString("en-GB")} /><Stat k="surfaces" v={(o.surfaces ?? 0).toLocaleString("en-GB")} />
+                    {o.game != null && <Stat k="game content" v={o.game || "hl2"} />}{o.materials != null && <Stat k="materials textured" v={`${o.textured ?? 0} of ${o.materials}`} />}{o.placements != null && <Stat k="props placed" v={`${o.placementsDrawn ?? 0} of ${o.placements}`} />}
                     {info && <><Stat k="meshes" v={info.meshes} /><Stat k="source materials" v={info.materials.length} /></>}
                 </div>
-                <div className="mt-2 text-[12px] text-dim">Exported from the source BSP and textured with the images the converted map resolved for the same material names. Materials without a texture show a grey checker; tools/* are black or hidden as in the converted map.</div>
+                <div className="mt-2 text-[12px] text-dim">The source BSP with its own textures and models, from the map file and its game's content. For reference only: never publish it. A material whose texture was not found shows a grey checker.</div>
             </Section>
             {!!o.noTexture?.length && (
                 <Section id="orig-notexture" title={`No texture available (${o.noTextureCount ?? o.noTexture.length})`}>
                     <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">{o.noTexture.map((m) => <div key={m} className="truncate rounded bg-panel/40 px-2 py-1 text-[12px] text-dim" title={m}>{m}</div>)}</div>
+                </Section>
+            )}
+            {!!o.missingModels?.length && (
+                <Section id="orig-nomodel" title={`Models not found (${o.missingModelCount ?? o.missingModels.length})`}>
+                    <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">{o.missingModels.map((m) => <div key={m} className="truncate rounded bg-panel/40 px-2 py-1 text-[12px] text-dim" title={m}>{m}</div>)}</div>
                 </Section>
             )}
             <Section id="orig-materials" title={`Original materials (${info?.materials.length ?? "..."})`}>

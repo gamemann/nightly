@@ -42,7 +42,7 @@ import { LOC_HELP, runLocCommand, tickHook as locTick } from '../lib/loc.mjs'
 import { OPS_COMMANDS, OPS_HELP, runOpsCommand, tickHook as opsTick } from '../lib/ops-cli.mjs'
 
 const argv = process.argv.slice(2)
-const BOOL = new Set(['json', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'last', 'reclassify', 'assets', 'flat', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL])
+const BOOL = new Set(['json', 'check', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'last', 'reclassify', 'assets', 'flat', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL])
 
 const multi = {}
 function parse(args) {
@@ -128,6 +128,8 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets kind list|set <key> [--label L] [--sort N] [--match REGEX] [--budget JSON]|rm <key>   asset kinds and their audit budgets
   assets config [--all]                         (--all keeps sources whose root is missing on this host) print the rsi-config/1 JSON (sources, kinds, tiers) the audit tool reads
   assets scan-ingest <file|->                   store the map entries scripts/assets-scan-export.mjs scanned on the audit host (job rsi-audit.sh)
+  assets originals [pack..] [--check]           maps with their original (source BSP), and the materials and models each still misses (--check: exit 1 on a gap)
+  assets originals-ingest <plan|->              attach the originals scripts/map-originals.sh built to their maps
   assets scan [name...]                         list every asset of the enabled sources by scanning their directories (never overwrites audited rows)
   assets coverage [pack...] [--reclassify] [--json]   (--reclassify first applies the sources' kindRules to existing rows) recompute and show, per pack and kind, which of model/texture/sound/anim/icon/licence is ok, placeholder, stale or missing
   assets ingest <audit.json|-> [--require-token|--token-only]   load rsi_asset_audit.py output (schema rsi-assets/2); token = NIGHTLY_PERF_TOKEN
@@ -792,7 +794,7 @@ function cmdRsi(forced) {
 }
 
 function cmdAssets() {
-    const sub = pos.shift() ?? die('assets migrate|source|kind|config|scan|scan-ingest|coverage|ingest|list|show|history|summary|thumbs')
+    const sub = pos.shift() ?? die('assets migrate|source|kind|config|scan|scan-ingest|originals|originals-ingest|coverage|ingest|list|show|history|summary|thumbs')
     if (sub === 'migrate') { const bak = AS.migrate(db, { backup: true, dbPath: S.DB_PATH }); return out({ ok: true, backup: bak }, () => `assets table ready${bak ? `; database backed up to ${bak}` : ''}`) }
     if (sub === 'refresh') return cmdRsi('refresh')
     if (sub === 'source' || sub === 'sources') return ASC.sourceCmd(db, pos, opt, out, die)
@@ -809,6 +811,8 @@ function cmdAssets() {
     if (sub === 'anim-attach') { const n = AS.attachAnim(db); return out({ changed: n }, () => `${n} rows now carry baked animation clips`) }
     if (sub === 'upload' || sub === 'uploads') return assetsUploadCmd(sub, { db, pos, opt, out, die })
     if (sub === 'scan') { const r = ASC.scanCmd(db, pos, opt, out); kickThumbs(); return r }
+    if (sub === 'originals') return ASC.originalsCmd(db, pos, opt, out)
+    if (sub === 'originals-ingest') return ASC.originalsIngestCmd(db, pos, opt, out, die)
     if (sub === 'scan-ingest') { const r = ASC.scanIngestCmd(db, pos, opt, out, die); kickThumbs(); return r }
     if (sub === 'coverage') return ASC.coverageCmd(db, pos, opt, out)
     if (sub === 'ingest') {

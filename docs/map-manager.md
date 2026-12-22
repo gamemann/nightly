@@ -10,7 +10,7 @@ Every converted map per pack, with a fly-camera viewer, a full map editor view, 
 | --- | --- |
 | Search maps | Filter by map name. |
 | Pack select | Show one pack's maps. |
-| Columns Map, Pack, Tris, Surfaces, Spawns, Original, Score, Flags | Click a header to sort. Original says whether an original-format file exists; flags such as `MAP_UNTEXTURED` come from the audit. |
+| Columns Map, Pack, Tris, Surfaces, Spawns, Original, Score, Flags | Click a header to sort. Original says whether the source BSP was found and built (see [originals](map-converter.md#originals)); flags such as `MAP_UNTEXTURED` come from the audit. |
 | Convert a map | Opens the converter form (see [map-converter](map-converter.md)). |
 | Upload map | Adds a manifest, BSP, VMF, Quake `.map`, glb or obj file; it is converted and scanned. |
 
