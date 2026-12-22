@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Client mode of bin/nightly: the database lives on another host (2026-11-27: the panel moved to
-# ph-tmc-dev), so this runs the same command there over ssh. bin/nightly execs this when
+# Client mode of bin/nightly: the database lives on another host (the panel box), so this runs the same command there over ssh. bin/nightly execs this when
 # /etc/nightly/remote.env (or $NIGHTLY_REMOTE_FILE) exists and NIGHTLY_LOCAL is not 1.
 #
 # remote.env (no secrets, world-readable):
-#   NIGHTLY_REMOTE_HOST=core@10.40.0.127      ssh target that owns the checkout + data
-#   NIGHTLY_REMOTE_KEY=/home/core/.ssh/ph     identity file (callers that cannot read it re-exec as
-#   NIGHTLY_REMOTE_USER=core                  this user through sudo -n)
-#   NIGHTLY_REMOTE_ROOT=/home/core/projects/nightly   checkout on the remote (default: same as here)
+#   NIGHTLY_REMOTE_HOST=user@panel-host        ssh target that owns the checkout + data
+#   NIGHTLY_REMOTE_KEY=/path/to/ssh/key       identity file (callers that cannot read it re-exec as
+#   NIGHTLY_REMOTE_USER=someuser              this user through sudo -n)
+#   NIGHTLY_REMOTE_ROOT=/path/to/nightly      checkout on the remote (default: same as here)
 #
 # Files named by file-taking flags (--body-file, --file, ...) and the file arguments of attach /
 # perf shot add / review media are copied to a temp dir on the remote first and the argument is
