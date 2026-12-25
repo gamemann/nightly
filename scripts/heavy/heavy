@@ -92,6 +92,51 @@ avail_kb() {
   fi
   echo "$vm"
 }
+# Build slots by utilisation (2026-12-24): HEAVY_SLOTS_BUILD=1 left 64 jobs waiting behind one slot on a VM at load 5 of
+# 20 CPUs with 13 GB free. HEAVY_SLOTS_BUILD slots work as before; the head of the queue may also start in an extra slot
+# while the hardware has room NOW (extra_room). HEAVY_SLOTS_BUILD_MAX bounds the total: 0 (default) = as many as the
+# measurements allow (one per CPU at most), any value up to HEAVY_SLOTS_BUILD = the fixed count, no extra slots.
+MAX_build=${HEAVY_SLOTS_BUILD_MAX:-0}; [ "$MAX_build" -gt 0 ] || MAX_build=$(nproc)
+[ "$MAX_build" -ge "$SLOTS_build" ] || MAX_build=$SLOTS_build
+PROC=${HEAVY_PROC:-/proc}   # loadavg and pressure/ are read here (tests)
+JOB_MIN_MB=${HEAVY_JOB_MIN_MB:-2560}
+psi() { awk '/^some/ {sub("avg10=","",$2); print int($2); f=1} END {if (!f) print 0}' "$PROC/pressure/$1" 2>/dev/null || echo 0; }
+# MB that running jobs are expected to take on top of what they hold now: need (their .mem file) less the anonymous memory
+# in their scope. outstanding_mb all | extra (only jobs in extra slots). It counts every user's queue on the VM (heavy*
+# beside HEAVY_DIR), without the caller. A job with no .mem (an older heavy) counts as HEAVY_MIN_AVAIL_GB.
+outstanding_mb() {
+  local who base pid mpid mneed mextra mcg used sum=0
+  for who in "$DIR"/*.who "$(dirname "$DIR")"/heavy*/*.who; do
+    case ${who##*/} in build.*|check.*|perf.*|release.*) ;; *) continue ;; esac
+    [ -s "$who" ] || continue
+    base=${who%.who}
+    [ "${base%/*}" != "$DIR" ] && [ "${base%/*}" -ef "$DIR" ] && continue
+    pid=$(sed -n '1s/.* pid \([0-9]*\) since .*/\1/p' "$who" 2>/dev/null)
+    [ -n "$pid" ] && [ "$pid" != $$ ] && grep -qa heavy "/proc/$pid/cmdline" 2>/dev/null || continue   # its comm is "bash"
+    mpid=; mneed=; mextra=; mcg=
+    read -r mpid mneed mextra mcg 2>/dev/null < "$base.mem"
+    [ "$mpid" = "$pid" ] || { mneed=$(( MIN_AVAIL_GB * 1024 )); mextra=0; mcg=none; }
+    [ "$1" = all ] || [ "$mextra" = 1 ] || continue
+    used=$(awk '/^anon / {print int($2 / 1048576)}' "$mcg/memory.stat" 2>/dev/null)
+    [ "$mneed" -gt "${used:-0}" ] && sum=$(( sum + mneed - ${used:-0} ))
+  done
+  echo "$sum"
+}
+# Room for one more job in an extra slot? Prints the reason when not. Stricter than slot 1: memory for this job (at least
+# HEAVY_JOB_MIN_MB), for the growth of every running job and HEAVY_JOB_HEADROOM_GB on top; CPUs for a whole job
+# (HEAVY_JOB_CPUS) beside the load; no CPU or memory pressure; HEAVY_EXTRA_EVERY s since the last one, so that it shows.
+extra_room() { # <need MB>
+  local want=$1 load room last
+  last=$(stat -c %Y "$DIR/extra.stamp" 2>/dev/null || echo 0)
+  [ $(( $(date +%s) - last )) -ge "${HEAVY_EXTRA_EVERY:-20}" ] || { echo "one started under ${HEAVY_EXTRA_EVERY:-20}s ago"; return 1; }
+  load=$(awk '{print int($1 + 0.99)}' "$PROC/loadavg" 2>/dev/null)
+  [ $(( ${load:-9999} + JOB_CPUS )) -le "$(nproc)" ] || { echo "load ${load:-unknown} + $JOB_CPUS CPUs for a job > $(nproc) CPUs"; return 1; }
+  [ "$(psi cpu)" -lt "${HEAVY_EXTRA_CPU_PSI:-25}" ] || { echo "CPU pressure $(psi cpu)%"; return 1; }
+  [ "$(psi memory)" -lt "${HEAVY_EXTRA_MEM_PSI:-5}" ] || { echo "memory pressure $(psi memory)%"; return 1; }
+  [ "$want" -ge "$JOB_MIN_MB" ] || want=$JOB_MIN_MB
+  want=$(( want + JOB_HEADROOM_GB * 1024 )); room=$(( $(avail_kb) / 1024 - $(outstanding_mb all) ))
+  [ "$room" -ge "$want" ] || { echo "$room MB free after the running jobs' growth, needs $want MB"; return 1; }
+}
 # Optional offload hook (see the wait loop); unset on the large VM.
 OFFLOAD=${HEAVY_OFFLOAD:-}
 OFFLOAD_EVERY=${HEAVY_OFFLOAD_EVERY:-15}
@@ -99,7 +144,7 @@ OFFLOAD_EVERY=${HEAVY_OFFLOAD_EVERY:-15}
 export HEAVY_PREFER_OFFLOAD
 
 # Seconds a job may wait for a slot and memory before giving up (exit 124); 0 = forever.
-MAX_WAIT=${HEAVY_MAX_WAIT:-0}
+MAX_WAIT=${HEAVY_MAX_WAIT:-21600}   # 6 h: a waiter that long is stuck; 0 = wait forever
 lane=build
 while [ $# -gt 0 ]; do
   case $1 in
@@ -120,6 +165,10 @@ while [ $# -gt 0 ]; do
         echo "boxes:"; HEAVY_HELD=offload timeout 40 "$OFFLOAD" capacity 2>/dev/null | sed "s/^/  /"
       fi
       echo "Available (min of VM MemAvailable, user cgroup headroom less swap): $(awk -v k=$(avail_kb) 'BEGIN {printf "%.1f GB", k/1048576}') (start needs >= ${MIN_AVAIL_GB} GB; build slots 2-${SLOTS_build} need >= ${EXTRA_AVAIL_GB} GB)"
+      if [ "$MAX_build" -gt "$SLOTS_build" ]; then
+        why=$(extra_room 0) && why="room for a small job now"
+        echo "Extra build slots by utilisation, $((SLOTS_build + 1))-$MAX_build: $why"
+      fi
       exit 0 ;;
     -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --) shift; break ;;
@@ -136,15 +185,18 @@ fi
 
 # 2026-11-11: a perf bench (tools/perf_bench.sh) runs on a remote GPU box and sits idle here for up to 90 min; in the
 # build lane it held the only local slot and blocked every local-only job behind it. Own lane, own locks.
+# 2026-12-24: tools/perf_budget.sh is the same kind of job (it held the only build slot for 2 h 20 min).
 if [ "$lane" = build ]; then
-  case " $* " in *" tools/perf_bench.sh "*) lane=perf ;; esac
+  case " $* " in *" tools/perf_bench.sh "*|*" tools/perf.sh "*|*"tools/perf_budget.sh "*) lane=perf ;; esac
 fi
 
 case $lane in
   perf) slots=${HEAVY_SLOTS_PERF:-2} ;;
+  # 2026-12-14: release-critical jobs own a lane and FIFO, so they never queue behind perf/bench/suite tickets.
+  release) slots=${HEAVY_SLOTS_RELEASE:-1} ;;
   build) slots=$SLOTS_build ;;
   check) slots=$SLOTS_check ;;
-  *) echo "heavy: unknown lane '$lane' (build or check)" >&2; exit 64 ;;
+  *) echo "heavy: unknown lane '$lane' (build, check, perf or release)" >&2; exit 64 ;;
 esac
 
 # Smoke-class commands (smoke, verify, Playwright) run only when no other agent is live on the
@@ -165,6 +217,8 @@ fi
 if [ -n "$OFFLOAD" ] && [ -x "$OFFLOAD" ] && [ "${GPU_OFFLOAD:-1}" != 0 ]; then
   HEAVY_HELD=offload "$OFFLOAD" route "$@"
   rc=$?
+  # 79: a shot no GPU box took and that must not render here (gpu.sh llvmpipe_ok). Give up with 75.
+  [ "$rc" = 79 ] && exit 75
   [ "$rc" != 75 ] && exit "$rc"
 fi
 
@@ -206,7 +260,7 @@ RT_MAX=${HEAVY_RT_MAX:-2}
 RT_GUARD_MB=${HEAVY_RT_GUARD_MB:-2048}
 rt_list=${HEAVY_REALTIME_SUITES:-}
 if [ -z "$rt_list" ]; then
-  for f in "${HEAVY_REALTIME_CONF:-}" "$(dirname "$(readlink -f "$0")")/realtime_suites.conf" "$HOME/godot/gs-bootstrap/tools/realtime_suites.conf"; do
+  for f in "${HEAVY_REALTIME_CONF:-}" "$(dirname "$(readlink -f "$0")")/realtime_suites.conf"; do
     [ -n "$f" ] && [ -r "$f" ] && { rt_list=$(sed 's/#.*//' "$f" | tr '\n' ' '); break; }
   done
   [ -n "${rt_list// /}" ] || rt_list="headless_lossy headless_lossy_* headless_latency headless_feel"
@@ -263,20 +317,34 @@ esac
 # HEAVY_LONG_MAX of them at once (default 1), so one build slot stays free for short selftests
 # (2026-11-02). They queue on their own ticket line so a long job waiting for the long lock
 # never sits at the head of the build line and idles the free slot. Same memory gate.
-qlane=$lane; long=0
-if [ "$lane" = build ] && [ "${HEAVY_LONG_MAX:-1}" -gt 0 ]; then
-  case " $* " in *surf_rides.tscn*) long=1; qlane=long ;; esac
+# 2026-12-24: a job whose own wall cap is above HEAVY_LONG_MIN (45, the default cap) or off queues there too (without the
+# HEAVY_LONG_MAX limit), and none of them takes build.1 when there can be another slot: build.1 then turns over at least
+# every 45 minutes, whatever runs beside it.
+qlane=$lane; long=0; first=1; last=$slots
+if [ "$lane" = build ]; then
+  [ "$rt" = 1 ] || last=$MAX_build
+  if [ "${HEAVY_LONG_MAX:-1}" -gt 0 ]; then
+    case " $* " in *surf_rides.tscn*) long=1; qlane=long ;; esac
+  fi
+  mm=${HEAVY_JOB_MAX_MIN:-45}; { [ "$mm" = 0 ] || [ "$mm" -gt "${HEAVY_LONG_MIN:-45}" ]; } && qlane=long
+  [ "$qlane" = long ] && [ "$last" -gt 1 ] && first=2
 fi
 # FIFO: a waiter only tries for a slot when its ticket is the oldest live one in its lane, so none starves.
-# The ticket holds the need (MB) and "rt" for a real-time job.
+# The ticket holds the need (MB), "rt" for a real-time job and "box" for one the offload boxes can run.
 tval="$need_mb"; [ "$rt" = 1 ] && tval="$need_mb rt"
+# A job with somewhere else to go stands behind the jobs that can only run here, and stays out of the extra slots, for its
+# first HEAVY_BOX_PREFER_S seconds (it is offered to the boxes all the while). After that it is a plain FIFO waiter.
+BOX_PREFER_S=${HEAVY_BOX_PREFER_S:-600}; box=0
+if [ "$lane" = build ] && [ "${GPU_OFFLOAD:-1}" != 0 ] && [ -n "$OFFLOAD" ] && [ -x "$OFFLOAD" ] &&
+   HEAVY_HELD=offload "$OFFLOAD" eligible "$@" >/dev/null 2>&1; then
+  box=1; tval="$tval box"
+fi
 ticket="$DIR/queue.$qlane.$(date +%s%N).$$"
 # A job pinned to a box (GPU_BOX) that the box can run waits for THAT box only: taking a free slot here would run it on
 # this VM after all (2026-11-15: a pinned run waited 19 min, then ran whole on this VM and the game script's own import
 # aborted in the slot). It holds no local ticket either, so it does not head the local queue. HEAVY_PIN_LOCAL=1 undoes it.
 pinned=0
-if [ "$lane" = build ] && [ -n "${GPU_BOX:-}" ] && [ "${HEAVY_PIN_LOCAL:-0}" != 1 ] && [ "${GPU_OFFLOAD:-1}" != 0 ] &&
-   [ -n "$OFFLOAD" ] && [ -x "$OFFLOAD" ] && HEAVY_HELD=offload "$OFFLOAD" eligible "$@" >/dev/null 2>&1; then
+if [ "$lane" = build ] && [ -n "${GPU_BOX:-}" ] && [ "${HEAVY_PIN_LOCAL:-0}" != 1 ] && [ "$box" = 1 ]; then
   pinned=1
   echo "heavy: GPU_BOX=$GPU_BOX pins this job: waiting for that box, not taking a slot here (HEAVY_PIN_LOCAL=1 runs it here)" >&2
 else
@@ -290,13 +358,17 @@ while :; do
     echo "heavy: $PWD was removed while this job waited; not running it." >&2
     exit 66
   fi
-  head=
+  now=$(date +%s)
+  # The head is the oldest ticket, "box" jobs younger than HEAVY_BOX_PREFER_S last.
+  head=; bhead=
   for t in "$DIR"/queue.$qlane.*; do
     [ -e "$t" ] || continue
     kill -0 "${t##*.}" 2>/dev/null || { rm -f "$t"; continue; }
+    tv=; read -r tv 2>/dev/null < "$t"; ts=${t%.*}; ts=${ts##*.}
+    if [[ $tv == *box* ]] && [ $(( now - 10#$ts / 1000000000 )) -lt "$BOX_PREFER_S" ]; then bhead=${bhead:-$t}; continue; fi
     head=$t; break
   done
-  now=$(date +%s)
+  head=${head:-$bhead}
   if [ "$MAX_WAIT" -gt 0 ] && [ $((now - start)) -ge "$MAX_WAIT" ]; then
     echo "heavy: gave up after $((now - start))s waiting for a $lane slot with ${MIN_AVAIL_GB} GB free (have $(( $(avail_kb) / 1048576 )) GB); nothing was held." >&2
     exit 124
@@ -321,12 +393,22 @@ while :; do
       last_note=$now
     fi
   else
-    for i in $(seq 1 "$slots"); do
+    # One admission at a time, so that each one sees the .mem of the one before it.
+    open_lock afd "$DIR/admit" && flock -w 10 "$afd"
+    egrow=$(outstanding_mb extra)
+    for i in $(seq "$first" "$last"); do
+      # Extra slots: only the real head (a backfiller would keep the head's memory from ever adding up), not a young "box" job.
+      if [ "$i" -gt "$slots" ]; then
+        [ "$backfill" = 0 ] && { [ "$box" = 0 ] || [ $((now - start)) -ge "$BOX_PREFER_S" ]; } || break
+        gneed=$need_mb; rt_busy && gneed=$((need_mb + RT_GUARD_MB))
+        extra_room "$gneed" >/dev/null || break
+      fi
       open_lock fd "$DIR/$lane.$i.lock" || exit 70
       # The slot is kept only if the memory for it is free now: a job that owns a slot while it
       # waits for memory blocks every other job behind it (2026-10-31, 1-2 h).
       if flock -n "$fd"; then
-        avail=$(avail_kb)
+        # What the jobs in extra slots will still grow by is spoken for: they never cost this one its memory.
+        avail=$(( $(avail_kb) - egrow * 1024 ))
         gneed=$need_mb; [ "$rt" = 0 ] && rt_busy && gneed=$((need_mb + RT_GUARD_MB))
         if [ "$avail" -ge $((gneed * 1024)) ] &&
            { [ "$i" -eq 1 ] || [ "$lane" != build ] || [ "$avail" -ge $(( (need_mb + (EXTRA_AVAIL_GB - MIN_AVAIL_GB) * 1024) * 1024 )) ]; }; then
@@ -349,6 +431,7 @@ while :; do
       fi
       exec {fd}>&-
     done
+    [ -z "${afd:-}" ] || exec {afd}>&-; afd=
   fi
   # Offload: a VM may name a script that runs a waiting build-lane job on another machine
   # (your own offload script). Offered only while waiting, never instead of a free slot here.
@@ -365,7 +448,8 @@ while :; do
   fi
   if [ "$at_head" = 1 ] && [ $((now - last_note)) -ge 60 ]; then
     echo "heavy: waiting for a $lane slot and ~$(( (need_mb + 1023) / 1024 )) GB free ($((now - start))s; have $(( $(avail_kb) / 1048576 )) GB). Held by:" >&2
-    for i in $(seq 1 "$slots"); do echo "  $(cat "$DIR/$lane.$i.who" 2>/dev/null)" >&2; done
+    for i in $(seq 1 "$last"); do [ -s "$DIR/$lane.$i.who" ] && echo "  $(cat "$DIR/$lane.$i.who" 2>/dev/null)" >&2; done
+    [ "$last" -gt "$slots" ] && { why=$(extra_room "$need_mb") || echo "  no extra slot: $why" >&2; }
     last_note=$now
   fi
   if [ "$at_head" = 1 ] && [ "$(avail_kb)" -lt $((need_mb * 1024)) ] && [ $((now - last_reclaim)) -ge 20 ]; then
@@ -374,7 +458,11 @@ while :; do
   sleep 3
 done
 rm -f "$ticket"
+# need MB, 1 = extra slot, the job's cgroup: outstanding_mb reads this. Written before the admission lock is let go.
+extra=0; [ "$slot" -gt "$slots" ] && { extra=1; touch "$DIR/extra.stamp" 2>/dev/null; pub_file "$DIR/extra.stamp"; }
+echo "$$ $need_mb $extra /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/app.slice/heavy-$lane-$slot-$$.scope" 2>/dev/null > "$DIR/$lane.$slot.mem"; pub_file "$DIR/$lane.$slot.mem"
 printf '%s pid %s since %s: %s\n' "$(whoami)@$(hostname -s)" "$$" "$(date +%H:%M:%S)" "$*" | cut -c1-300 2>/dev/null > "$DIR/$lane.$slot.who"; pub_file "$DIR/$lane.$slot.who"
+[ -z "${afd:-}" ] || exec {afd}>&-
 if [ -n "$rfd" ]; then echo "real-time job in $lane.$slot (pid $$)" 2>/dev/null > "$DIR/rt.$j.who"; pub_file "$DIR/rt.$j.who"; fi
 
 waited=$(( $(date +%s) - start ))
@@ -392,10 +480,10 @@ scope=(); job_mb=0; unit=
 if [ "$JOB_MAX_GB" != 0 ] && [ -S "$XDG_RUNTIME_DIR/bus" ] && command -v systemd-run >/dev/null; then
   avail_mb=$(( $(avail_kb) / 1024 ))
   job_mb=$(( JOB_MAX_GB * 1024 ))
-  fit_mb=$(( avail_mb - JOB_HEADROOM_GB * 1024 ))
+  fit_mb=$(( avail_mb - JOB_HEADROOM_GB * 1024 - $(outstanding_mb "$([ "$extra" = 1 ] && echo all || echo extra)") ))
   [ "$fit_mb" -lt "$job_mb" ] && job_mb=$fit_mb
   # Floor above the p99 Godot suite (2 GB): at 4 GB free the fit rule gave 1 GB and OOM-killed imports/suites (2026-11-02).
-  [ "$job_mb" -lt "${HEAVY_JOB_MIN_MB:-2560}" ] && job_mb=${HEAVY_JOB_MIN_MB:-2560}
+  [ "$job_mb" -lt "$JOB_MIN_MB" ] && job_mb=$JOB_MIN_MB
   [ "$rt" = 1 ] && [ "$job_mb" -lt "$RT_MIN_MB" ] && job_mb=$RT_MIN_MB
   # A job with history gets a ceiling that covers what it peaked at (need = peak x1.25) when the VM has it free: a
   # ceiling below its own history OOM-kills it for sure. HEAVY_JOB_MAX_GB still bounds it.
@@ -513,5 +601,5 @@ if [ "$rc" != 0 ] && [ "$rc" != 124 ] && [ ${#scope[@]} -gt 0 ]; then
     echo "heavy: killed (SIGKILL), not by its ${job_mb} MB ceiling as far as the journal shows: somebody else killed it." >&2
   fi
 fi
-: 2>/dev/null > "$DIR/$lane.$slot.who"
+: 2>/dev/null > "$DIR/$lane.$slot.who"; : 2>/dev/null > "$DIR/$lane.$slot.mem"
 exit $rc

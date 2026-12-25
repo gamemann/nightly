@@ -9,7 +9,7 @@ it with things that do not depend on an agent remembering:
 
 | Piece | What it does |
 | --- | --- |
-| `heavy` → `/usr/local/bin/heavy` | Per-VM queue. `build` lane: `HEAVY_SLOTS_BUILD` slots (next build, smoke, verify, Playwright, game-engine suites and imports, cargo/docker builds). `check` lane: 2 slots (tsc, `npm run check`/lint, `npm test`, `godot --check-only`). It also waits for `HEAVY_MIN_AVAIL_GB` free before starting. `heavy --status` shows who holds the slots. |
+| `heavy` → `/usr/local/bin/heavy` | Per-VM queue. `build` lane: `HEAVY_SLOTS_BUILD` slots (next build, smoke, verify, Playwright, game-engine suites and imports, cargo/docker builds). `check` lane: 2 slots (tsc, `npm run check`/lint, `npm test`, `godot --check-only`). `perf` lane: the perf tools (`tools/perf.sh`, `perf_bench.sh`, `perf_budget.sh`), which mostly wait on a GPU box. `release` lane (`--lane release`): release-critical jobs, never behind the others. `build` may open extra slots beyond `HEAVY_SLOTS_BUILD` while memory, load and pressure allow it (`HEAVY_SLOTS_BUILD_MAX` bounds it). It also waits for `HEAVY_MIN_AVAIL_GB` free before starting. `heavy --status` shows who holds the slots. |
 | per-job scope | `heavy` runs each job in its own `systemd-run --user --scope` with `MemoryMax=HEAVY_JOB_MAX_GB` and no swap. The slice's `MemoryHigh` only *throttles*, so a huge dev server can stay under it and swap the VM for minutes. The ceiling is also held under the memory free at start less `HEAVY_JOB_HEADROOM_GB` (3). |
 | `heavy-gate.py` → `~/.claude/hooks/` | PreToolUse hook on Bash that refuses those commands unless they are prefixed with `heavy`, and prints the exact rewrite. It covers every session and sub-agent on the VM. `HEAVY_GATE=off` turns it off for one session. |
 | `user-1000.slice` `MemoryHigh`/`MemoryMax` | A hard ceiling on everything the user runs. A job that overshoots is OOM-killed inside the guest, and the VM survives. Databases and Docker are outside the ceiling. ClickHouse, if present, is capped separately, because its default is 90% of RAM. |
@@ -60,8 +60,8 @@ which live agent is the caller; without it two or more live agents block.
 
 A job takes a slot only once the memory for it is free (`HEAVY_MIN_AVAIL_GB`, and
 `HEAVY_EXTRA_AVAIL_GB` for build slots after the first); until then it holds nothing, so
-`heavy --status` shows only running jobs. `--max-wait SECONDS` / `HEAVY_MAX_WAIT` (default 0
-= forever) makes a waiter give up. Waiters are FIFO; a non-head waiter also offers to the
+`heavy --status` shows only running jobs. `--max-wait SECONDS` / `HEAVY_MAX_WAIT` (default 21600,
+6 h; 0 = forever) makes a waiter give up. Waiters are FIFO; a non-head waiter also offers to the
 offload script every `HEAVY_OFFLOAD_EVERY` seconds. A job is stopped after
 `HEAVY_JOB_MAX_MIN` minutes (45). The source in this directory is the only copy: change it
 here and rerun `install.sh`; never edit `/usr/local/bin/heavy`.
