@@ -469,6 +469,8 @@ A node is a machine the panel knows about. Full reference: [docs/nodes.md](docs/
 | `planet` | The machine the panel and agents live on (`nightly node planet`) | Everything local; also takes offloads. |
 | `station` | An offload box | Only the kinds it advertises. |
 
+A **Windows station** is a different thing: a Windows PC that runs allowlisted programs (for example Godot and Blender) as jobs. It opens no port; it dials in to nightly over HTTPS and `nightly station` queues the work. See [docs/station.md](docs/station.md).
+
 | Offload kind | What it runs |
 | --- | --- |
 | `build` | Game and site builds |
@@ -503,6 +505,7 @@ A node is a machine the panel knows about. Full reference: [docs/nodes.md](docs/
 | Agents | `agent join\|claim\|release\|say\|inbox\|board\|leave\|heartbeat\|sweep\|running` | The live board. |
 | Projects | `folder`, `project`, `access`, `loc` | Tree, mapping, lines of code. |
 | Nodes | `node`, `dbconn`, `build`, `offload` | Hosts, databases, builds. |
+| Windows stations | `station` | Enrol a Windows PC and run jobs on it ([docs/station.md](docs/station.md)). |
 | People | `user`, `role` | Logins and grants. |
 | Assets and maps | `assets`, `maps`, `map-convert`, `rsi` | Game tools. |
 | Perf and feeds | `perf`, `releases`, `crash`, `web`, `playtest`, `content`, `feed`, `gates` | Health feeds. |
