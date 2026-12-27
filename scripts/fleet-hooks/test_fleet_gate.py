@@ -54,6 +54,20 @@ class Gate(unittest.TestCase):
     def test_background_sleep_refused(self):
         self.assertEqual(self.bash("sleep 5", run_in_background=True)[0], 2)
 
+    def test_repeated_short_bounded_wait_refused(self):
+        w = "timeout 170 bash -c 'until grep -q rc= out.log; do sleep 5; done'; tail -1 out.log"
+        self.assertEqual(self.bash(w)[0], 0)
+        self.assertEqual(self.bash(w)[0], 0)
+        code, err = self.bash(w)
+        self.assertEqual(code, 2)
+        self.assertIn("timeout 590", err)
+        self.assertEqual(self.bash(w, agent="a2")[0], 0, "counted per agent")
+        long_w = "timeout 590 bash -c 'until grep -q rc= out.log; do sleep 5; done'"
+        for _ in range(5):
+            self.assertEqual(self.bash(long_w)[0], 0, "a long bound is one blocking call, not a poll")
+        for _ in range(5):
+            self.assertEqual(self.bash("timeout 60 make test")[0], 0, "no loop, not a wait")
+
     def test_status_polls_capped_per_agent(self):
         for _ in range(3):
             self.assertEqual(self.bash("gh run list -L 3")[0], 0)
