@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { readFrame, writeFrame } from '../lib/station-frame.mjs'
 import { safeSegments } from '../lib/station-store.mjs'
 
-const nightly = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'nightly')
+// NIGHTLY_BIN: a per-user wrapper that switches user (sudo -u core) runs this file first, so files are read as the caller.
+const nightly = process.env.NIGHTLY_BIN || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'nightly')
 const die = (msg) => { process.stderr.write(`nightly: ${msg}\n`); process.exit(1) }
 
 const argv = process.argv.slice(2)
