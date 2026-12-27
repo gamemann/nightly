@@ -8,9 +8,7 @@ session is never gated. Run with `python3 -S` (no site import: a third of the pe
         not bounded by `timeout N`; a background call that starts with sleep (a timer); a status poll (gh run
         list/view without --log, heavy --status) after poll_status_max of them in poll_status_window seconds or since
         the agent's last commit. Quoted text and here-documents given to non-shell commands (grep, echo, git -m,
-        nightly note, cat <<EOF > file) are data, not code, and never count. A loop bounded by `timeout N` with N under
-        poll_wait_min passes, but the same command is refused after poll_wait_repeat runs in one agent (agents re-ran
-        `timeout 170 bash -c 'until grep ..'` 10-23 times, 2026-12-27): wait once with timeout 590, or use Monitor.
+        nightly note, cat <<EOF > file) are data, not code, and never count.
     fleet_gate.py cap    (matcher *)     fleet-zero-commit-cap-1: 21% of tokens went to agents that committed nothing.
         Counts tool calls since the agent's last `git commit` (also merge, cherry-pick, am, revert) that really moved
         HEAD: the reset waits until the repo's HEAD reflog shows an entry newer than the call (a failed commit resets
@@ -19,15 +17,13 @@ session is never gated. Run with `python3 -S` (no site import: a third of the pe
         runs git or nightly as a command, and the hand-back, so the agent commits or reports.
 
 Configuration: ~/.claude/fleet-hooks.json {"poll_sleep_max": 20, "poll_status_max": 3, "poll_status_window": 3600,
-"commit_cap": 150, "commit_cap_repeat": 25, "poll_wait_repeat": 2, "poll_wait_min": 500}, overridden by the environment
-FLEET_POLL_SLEEP_MAX, FLEET_POLL_STATUS_MAX, FLEET_POLL_STATUS_WINDOW, FLEET_COMMIT_CAP, FLEET_COMMIT_CAP_REPEAT,
-FLEET_POLL_WAIT_REPEAT, FLEET_POLL_WAIT_MIN. 0 turns a guard off (a window of 0 = until the
+"commit_cap": 150, "commit_cap_repeat": 25}, overridden by the environment FLEET_POLL_SLEEP_MAX, FLEET_POLL_STATUS_MAX,
+FLEET_POLL_STATUS_WINDOW, FLEET_COMMIT_CAP, FLEET_COMMIT_CAP_REPEAT. 0 turns a guard off (a window of 0 = until the
 next commit). A bad value is refused loudly (exit 2, names the setting); a crash of the hook itself exits 1 with the
 traceback (shown, not blocking). State: ~/.claude/fleet-hooks-state/<agent_id>.json.
 Versioned in nightly scripts/fleet-hooks (tests: test_fleet_gate.py); installed as a symlink in ~/.claude/hooks.
 """
 import fcntl
-import hashlib
 import json
 import os
 import re
@@ -37,7 +33,7 @@ import time
 import traceback
 
 DEFAULTS = {"poll_sleep_max": 20, "poll_status_max": 3, "poll_status_window": 3600, "commit_cap": 150,
-            "commit_cap_repeat": 25, "poll_wait_repeat": 2, "poll_wait_min": 500}
+            "commit_cap_repeat": 25}
 HOME = os.path.expanduser("~")
 CONFIG = os.environ.get("FLEET_HOOKS_CONFIG", os.path.join(HOME, ".claude", "fleet-hooks.json"))
 STATE = os.environ.get("FLEET_HOOKS_STATE", os.path.join(HOME, ".claude", "fleet-hooks-state"))
@@ -318,7 +314,6 @@ def unbound(text):
     return "".join(out)
 
 
-BOUND = re.compile(r"\btimeout\s+(?:-k\s+\S+\s+|--?[\w-]+(?:=\S+)?\s+)*(\d+)s?\b")
 STATUS = re.compile(r"\bgh\s+run\s+(list|view)\b(?![^;&|]*--log)|\bheavy\s+(?:[^;&|]*\s)?--status\b")
 
 
@@ -353,19 +348,6 @@ def poll(data, c):
             why = "status check number %d in this agent (gh run list/view, heavy --status; the limit is %d per %s " \
                   "and per commit)" % (n, c["poll_status_max"], "%ds" % c["poll_status_window"]
                                        if c["poll_status_window"] else "commit")
-    if why is None and c["poll_wait_repeat"] and c["poll_wait_min"] and "agent_id" in data:
-        # A bounded wait (timeout 170 bash -c 'until grep ..; do sleep 5; done') passes once, but agents re-ran the
-        # same one 10-23 times, a full context re-read every ~3 min (steward 2026-12-27, usage_tool top loops).
-        bound = max([int(n) for n in BOUND.findall(cmd)] or [0])
-        if unbound(cmd) != cmd and bound < c["poll_wait_min"]:
-            key = hashlib.sha1(cmd.encode()).hexdigest()[:16]
-            with State(data["agent_id"]) as st:
-                waits = st.setdefault("waits", {})
-                waits[key] = n = waits.get(key, 0) + 1
-            if n > c["poll_wait_repeat"]:
-                why = "the same short bounded wait (timeout %d, under %d s) run %d times in this agent; make it ONE " \
-                      "call: timeout 590 .. with the Bash tool's timeout 600000, or the Monitor tool" % (
-                          bound, c["poll_wait_min"], n)
     if why is None:
         return 0
     sys.stderr.write("fleet poll gate: refused, %s. Polling burnt 22%% of sub-agent tokens (fleet-no-poll-hook-1).\n"
