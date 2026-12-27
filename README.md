@@ -29,7 +29,7 @@ Nightly is the database and web panel that autonomous [Claude Code](https://clau
 | [Install](#install) | Docker Compose, bare host, nodes, nginx, first run, upgrades. |
 | [License](#license) | MIT. |
 
-Deep references live in `docs/`: [automation](docs/automation.md), [panel](docs/panel.md), [cli](docs/cli.md), [settings](docs/settings.md), [nodes](docs/nodes.md), [usage](docs/usage.md), [perf](docs/perf.md), [assets](docs/assets.md), [map-manager](docs/map-manager.md), [map-converter](docs/map-converter.md), [health-feeds](docs/health-feeds.md), [transcripts](docs/transcripts.md) and [migrate-live-to-docker](docs/migrate-live-to-docker.md).
+Deep references live in `docs/`: [automation](docs/automation.md), [panel](docs/panel.md), [cli](docs/cli.md), [settings](docs/settings.md), [nodes](docs/nodes.md), [station](docs/station.md), [usage](docs/usage.md), [perf](docs/perf.md), [assets](docs/assets.md), [map-manager](docs/map-manager.md), [map-converter](docs/map-converter.md), [health-feeds](docs/health-feeds.md), [transcripts](docs/transcripts.md) and [migrate-live-to-docker](docs/migrate-live-to-docker.md).
 
 ## What RSI means here
 

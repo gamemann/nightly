@@ -9,6 +9,19 @@ while [ -L "$src" ]; do
     [[ $src != /* ]] && src=$dir/$src
 done
 here=$(cd -P "$(dirname "$src")" && pwd)
+# `station run --file` / `station fetch`: the caller's files are read and written here, as the caller, and travel over
+# stdin/stdout, because the command may run on another host as a user that cannot see them.
+if [ "${1:-}" = station ]; then
+    xfer=
+    case ${2:-} in
+        run) for a in "$@"; do case $a in --) break ;; --file | --file=*) xfer=1 ;; esac; done ;;
+        fetch) xfer=1; for a in "$@"; do case $a in --stream) xfer= ;; esac; done ;;
+    esac
+    if [ -n "$xfer" ]; then
+        node=${NIGHTLY_NODE:-$(command -v node || echo /usr/local/bin/node)}
+        exec "$node" --no-warnings "$here/../scripts/station-client.mjs" "$@"
+    fi
+fi
 # Client mode: the database lives on another host (remote.env names it); run the command there.
 # NIGHTLY_LOCAL=1 (set by the forwarder on the remote side) always runs here.
 remote_env=${NIGHTLY_REMOTE_FILE:-/etc/nightly/remote.env}
@@ -44,6 +57,9 @@ case $cmd in
     assets|rsi)
         # scan/refresh walk every pack and run the audit tool: minutes, not seconds. Still bounded.
         case ${2:-} in scan|refresh|ingest|snapshot|scan-ingest|originals-ingest) limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;; esac ;;
+    station)
+        # job inputs and results can be large files.
+        for a in "$@"; do case $a in --) break ;; --files-stdin | --stream) limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;; esac; done ;;
     perf)
         # run/nightly execute a game's tools/perf.sh (a 20 s bench plus launch and profile, up to its own 1500 s cap): not a 60 s CLI call.
         case ${2:-} in run|nightly) limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;; esac ;;

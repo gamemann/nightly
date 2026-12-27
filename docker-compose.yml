@@ -31,6 +31,25 @@ services:
       retries: 6
       start_period: 90s
 
+  # Windows stations (docs/station.md): a TLS listener that serves only /api/station/v1. Off unless named:
+  #   docker compose up -d station
+  station:
+    profiles: ["station"]
+    build: .
+    container_name: ${NIGHTLY_STATION_CONTAINER:-nightly-station}
+    restart: unless-stopped
+    cgroup_parent: ${NIGHTLY_CGROUP_PARENT:-}
+    entrypoint: ["tini", "--", "node", "--no-warnings", "bin/station-listener.mjs"]
+    environment:
+      NIGHTLY_STATION_DIR: /data/station
+      NIGHTLY_STATION_BIND: 0.0.0.0
+      NIGHTLY_STATION_PORT: "4443"
+    ports:
+      # Localhost only until NIGHTLY_STATION_BIND names the host's LAN address.
+      - "${NIGHTLY_STATION_BIND:-127.0.0.1}:${NIGHTLY_STATION_PORT:-4443}:4443"
+    volumes:
+      - panel-data:/data
+
   clickhouse:
     image: clickhouse/clickhouse-server:25.8.33.6
     container_name: ${NIGHTLY_CLICKHOUSE_CONTAINER:-nightly-clickhouse}

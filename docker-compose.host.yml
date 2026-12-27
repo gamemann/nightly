@@ -34,3 +34,25 @@ services:
       - /etc/group:/etc/group:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:${NIGHTLY_PORT:-3010}/login').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  # Windows station listener (docs/station.md). Set NIGHTLY_STATION_BIND in .env to the host's LAN address.
+  station:
+    image: nightly-panel-host
+    build: !reset null
+    pull_policy: never
+    user: "${NIGHTLY_UID:-1001}:${NIGHTLY_GID:-1001}"
+    network_mode: host
+    ports: !reset []
+    env_file:
+      - .env
+    environment:
+      HOME: ${NIGHTLY_HOME:-/home/core}
+      NIGHTLY_DB: ${NIGHTLY_DB:-/home/core/projects/nightly/data/nightly.db}
+      # The same directory the CLI on the host uses.
+      NIGHTLY_STATION_DIR: ${NIGHTLY_STATION_DIR:-/home/core/projects/nightly/data/station}
+      NIGHTLY_STATION_BIND: ${NIGHTLY_STATION_BIND:-127.0.0.1}
+      NIGHTLY_STATION_PORT: "${NIGHTLY_STATION_PORT:-4443}"
+    volumes: !override
+      - /home:/home
+      - /etc/passwd:/etc/passwd:ro
+      - /etc/group:/etc/group:ro

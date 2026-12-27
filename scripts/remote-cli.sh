@@ -46,6 +46,13 @@ file_flag() {
 }
 positional_files=0
 case $cmd in attach | review) positional_files=1 ;; perf) [ "$sub" = shot ] && positional_files=1 ;; esac
+# station: files travel as a stream on stdin/stdout (scripts/station-client.mjs), and words after -- are the remote
+# program's own arguments, so nothing is rewritten.
+stream_in=""
+stream=""
+if [ "$cmd" = station ]; then
+    for a in "$@"; do case $a in --) break ;; --files-stdin) stream_in=1; stream=1 ;; --stream) stream=1 ;; esac; done
+fi
 
 uploads=()
 args=()
@@ -56,7 +63,9 @@ newarg() { # $1 = local file -> $up = its remote path; records the upload (no su
     up="$remote_tmp/${#uploads[@]}/$(basename -- "$1")"
 }
 for a in "$@"; do
-    if [[ $a == --*=* ]] && file_flag "${a%%=*}" && [ -f "${a#*=}" ]; then
+    if [ "$cmd" = station ]; then
+        args+=("$a")
+    elif [[ $a == --*=* ]] && file_flag "${a%%=*}" && [ -f "${a#*=}" ]; then
         newarg "${a#*=}"
         args+=("${a%%=*}=$up")
     elif { file_flag "$prev" || [ $positional_files = 1 ]; } && [[ $a != -* ]] && [ -f "$a" ]; then
@@ -80,13 +89,15 @@ qroot=$(printf %q "$root")
 # that race is lost every time, so pass stdin only if it has data (or EOF) now, as a file on the remote;
 # otherwise /dev/null (what the local CLI would have read too). A caller whose stdin never closes stays safe.
 feed=""
-if [ ! -t 0 ] && read -r -t 0 -u 0 2>/dev/null; then
+if [ -n "$stream_in" ]; then
+    feed=1 # piped straight through: large, and there may be no byte yet
+elif [ -z "$stream" ] && [ ! -t 0 ] && read -r -t 0 -u 0 2>/dev/null; then
     feed=1
 fi
 in_redirect=""
-[ -n "$feed" ] && in_redirect=' < "$t"'
+[ -n "$feed" ] && [ -z "$stream_in" ] && in_redirect=' < "$t"'
 run="env $remote_env $qroot/bin/nightly$qargs$in_redirect"
-[ -n "$feed" ] && run="t=\$(mktemp) && cat > \"\$t\" && { $run; rc=\$?; rm -f \"\$t\"; (exit \$rc); }"
+[ -n "$feed" ] && [ -z "$stream_in" ] && run="t=\$(mktemp) && cat > \"\$t\" && { $run; rc=\$?; rm -f \"\$t\"; (exit \$rc); }"
 
 if [ ${#uploads[@]} -gt 0 ]; then
     stage=$(mktemp -d)
@@ -111,6 +122,7 @@ case $cmd in
     *) limit=$((${NIGHTLY_CLI_TIMEOUT:-60} + 30))
        case $cmd in assets | rsi) case $sub in scan | refresh | ingest | snapshot | scan-ingest | originals-ingest) limit=$((${NIGHTLY_LONG_TIMEOUT:-3600} + 30)) ;; esac ;; perf) case $sub in run | nightly) limit=$((${NIGHTLY_LONG_TIMEOUT:-3600} + 30)) ;; esac ;; esac ;;
 esac
+[ -n "$stream" ] && limit=$((${NIGHTLY_LONG_TIMEOUT:-3600} + 30))
 if [ "$limit" != 0 ] && command -v timeout >/dev/null 2>&1; then
     timeout --kill-after=5 "$limit" ssh "${nflag[@]}" "${ssh_opts[@]}" "$host" "$remote"
 else

@@ -39,10 +39,11 @@ import { FEED_COMMANDS, FEED_HELP, runFeedCommand } from '../lib/cli-feeds.mjs'
 import { GAMETOOLS_COMMANDS, GAMETOOLS_BOOL, GAMETOOLS_HELP, runGametoolsCommand, assetsUploadCmd } from '../lib/cli-gametools.mjs'
 import { ACCOUNT_COMMANDS, ACCOUNT_BOOL, ACCOUNT_HELP, runAccountCommand } from '../lib/cli-accounts.mjs'
 import { LOC_HELP, runLocCommand, tickHook as locTick } from '../lib/loc.mjs'
+import { STATION_BOOL, STATION_HELP, runStationCommand } from '../lib/station-cli.mjs'
 import { OPS_COMMANDS, OPS_HELP, runOpsCommand, tickHook as opsTick } from '../lib/ops-cli.mjs'
 
 const argv = process.argv.slice(2)
-const BOOL = new Set(['json', 'check', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'last', 'reclassify', 'assets', 'flat', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL])
+const BOOL = new Set(['json', 'check', 'all', 'top', 'due', 'help', 'h', 'dryRun', 'force', 'peek', 'strict', 'register', 'noFindings', 'noBudgets', 'noBaseline', 'requireToken', 'tokenOnly', 'png', 'disable', 'enable', 'infra', 'leave', 'purge', 'wait', 'child', 'full', 'noCh', 'resync', 'missing', 'noCi', 'absolute', 'delete', 'noJournal', 'frame', 'fork', 'interrupt', 'noGh', 'last', 'reclassify', 'assets', 'flat', ...ACCOUNT_BOOL, ...GAMETOOLS_BOOL, ...STATION_BOOL])
 
 const multi = {}
 function parse(args) {
@@ -62,6 +63,7 @@ function parse(args) {
             opt[k] = v
             if (k === 'budget') (multi.budget ??= []).push(v)
             if (k === 'metric') (multi.metric ??= []).push(v)
+            if (k === 'out') (multi.out ??= []).push(v)
         } else if (a === '-h') opt.help = true
         else pos.push(a)
     }
@@ -177,6 +179,7 @@ ${FEED_HELP}
 ${ACCOUNT_HELP}
 ${GAMETOOLS_HELP}
 ${OPS_HELP}
+${STATION_HELP}
 ${LOC_HELP}
   tick [--dry-run]                              crontab, every minute: fire the schedules due now
   start <schedule-id|name>                      fire one schedule now (ignores doRun); prints the run id
@@ -1031,6 +1034,7 @@ try {
     const table = { list: cmdList, ls: cmdList, show: cmdShow, add: cmdAdd, set: cmdSet, note: cmdNote, attach: cmdAttach, attachments: cmdAttachments, review: cmdReview, reviews: cmdReview, checks: cmdChecks,
         checked: cmdChecked, run: cmdRun, get: cmdGet, 'set-setting': cmdSetSetting, brief: cmdBrief,
         prompt: cmdPrompt, prompts: cmdPrompt, schedule: cmdSchedule, schedules: cmdSchedule, tick: cmdTick, start: cmdStart, exec: cmdExec, agent: cmdAgent, account: cmdAccount, accounts: cmdAccount, transcript: cmdTranscript, transcripts: cmdTranscript, perf: cmdPerf, assets: cmdAssets, rsi: cmdRsi, usage: cmdUsage, loc: () => runLocCommand({ db, pos, opt, out, die }) }
+    table.station = () => runStationCommand({ db, pos, opt, multi, rest: argv.includes('--') ? argv.slice(argv.indexOf('--') + 1) : [], out, die })
     for (const c of OPS_COMMANDS) table[c] = () => runOpsCommand(c, { db, pos, opt, out, die })
     for (const c of [...FEED_COMMANDS, 'feed', 'gates']) table[c] = () => runFeedCommand(c, { db, pos, opt, out, die, readStdin })
     for (const c of GAMETOOLS_COMMANDS) table[c] = () => runGametoolsCommand(c, { db, pos, opt, out, die })
