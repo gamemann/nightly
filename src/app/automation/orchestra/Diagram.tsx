@@ -106,7 +106,7 @@ export function Diagram({
                                         {s.name || 'Untitled step'}
                                     </span>
                                     <span>
-                                        {s.agent} · {a?.model}
+                                        {s.agent} · {a?.model || 'Choose model'}
                                     </span>
                                     {(s.approval || s.when !== 'success') && (
                                         <small>

@@ -5,13 +5,13 @@ import type { ReactNode } from 'react'
 
 export function PageHeader({ title, sub, actions, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
     return (
-        <header className="border-b border-line/70 px-6 pb-3 pt-5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
+        <header className="px-6 pt-7 pb-1 max-md:px-4">
+            <div className="panel-head">
                 <div className="min-w-0">
-                    <h1 className="glow-text text-lg font-semibold tracking-tight">{title}</h1>
+                    <h1 className="font-semibold tracking-tight">{title}</h1>
                     {sub && <p className="mt-0.5 text-[13px] text-dim">{sub}</p>}
                 </div>
-                {actions && <div className="flex items-center gap-2">{actions}</div>}
+                {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
             </div>
             {children}
         </header>
@@ -55,9 +55,9 @@ export function Scaffold({ title, phase, children, links }: { title: string; pha
 /** Tabs as links (server-rendered). `active` is the href of the current tab. */
 export function LinkTabs({ tabs, active }: { tabs: readonly (readonly [string, string])[]; active: string }) {
     return (
-        <nav className="flex gap-1 overflow-x-auto border-b border-line/70 px-6 pt-3 text-[13px]">
+        <nav className="panel-tabs mx-6 max-md:mx-4">
             {tabs.map(([href, label]) => (
-                <Link key={href} href={href} className={`whitespace-nowrap rounded-t px-3 py-1.5 ${href === active ? 'bg-hover text-fg shadow-[inset_0_-2px_0] shadow-accent' : 'text-dim hover:text-fg'}`}>{label}</Link>
+                <Link key={href} href={href} aria-current={href===active?'page':undefined}>{label}</Link>
             ))}
         </nav>
     )

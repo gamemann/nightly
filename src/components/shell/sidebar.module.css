@@ -1,0 +1,225 @@
+.rail {
+    display: flex;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    width: 252px;
+    flex-shrink: 0;
+    flex-direction: column;
+    background: #0d1322;
+    border-right: 1px solid var(--color-line);
+    z-index: 50;
+    outline: none;
+    color: var(--color-dim);
+    font-size: 13px;
+}
+.rail[data-compact='true'] {
+    width: 64px;
+}
+.rail button,
+.trigger {
+    cursor: pointer;
+}
+.rail button:hover,
+.rail a:hover {
+    color: var(--color-fg);
+}
+.rail svg {
+    flex-shrink: 0;
+    stroke-width: 1.7;
+}
+.brand,
+.brand a,
+.group,
+.item,
+.search,
+.account,
+.account a,
+.scheduler {
+    display: flex;
+    align-items: center;
+}
+.brand {
+    color: var(--color-fg);
+    padding: 22px 17px 18px;
+    justify-content: space-between;
+}
+.brand a {
+    gap: 10px;
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.04em;
+}
+.brand button,
+.account button {
+    padding: 6px;
+    color: var(--color-dim);
+    border-radius: 6px;
+}
+.brand button:hover,
+.account button:hover {
+    background: var(--color-hover);
+}
+.search {
+    margin: 0 14px 12px;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    padding: 0 10px;
+    background: #090e1a;
+    gap: 8px;
+}
+.search input {
+    width: 100%;
+    background: none;
+    min-width: 0;
+    padding: 9px 0;
+    color: var(--color-fg);
+    outline: none;
+}
+.search:focus-within {
+    border-color: var(--color-accent);
+}
+.nav {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 10px 14px;
+    scrollbar-width: thin;
+}
+.nav section {
+    margin-bottom: 5px;
+}
+.group,
+.item {
+    width: 100%;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    text-align: left;
+}
+.group {
+    font-weight: 600;
+    color: #c5cde0;
+}
+.group svg:last-child {
+    margin-left: auto;
+    transform: rotate(-90deg);
+    color: var(--color-muted);
+}
+.group[aria-expanded='true'] svg:last-child {
+    transform: none;
+}
+.group[data-active='true'] svg:first-child {
+    color: var(--color-accent);
+}
+.item {
+    margin: 2px 0;
+    padding: 8px 11px 8px 22px;
+}
+.item:hover,
+.group:hover {
+    background: #192136;
+}
+.item[aria-current='page'] {
+    color: #d1ccff;
+    background: #25294a;
+    box-shadow: inset 3px 0 #948dff;
+    font-weight: 550;
+}
+.item small {
+    margin-left: auto;
+    color: inherit;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.footer {
+    padding: 15px;
+    border-top: 1px solid var(--color-line);
+}
+.scheduler {
+    margin-bottom: 14px;
+    gap: 9px;
+    font-size: 12px;
+}
+.scheduler i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #7e879a;
+}
+.scheduler[data-running='true'] i {
+    background: #63dabc;
+}
+.account {
+    justify-content: space-between;
+}
+.account a {
+    min-width: 0;
+    gap: 10px;
+    color: var(--color-fg);
+}
+.account b {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background: #282a50;
+    color: #d1ccff;
+    text-transform: uppercase;
+}
+.account span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rail[data-compact='true'] .brand {
+    flex-direction: column;
+    gap: 12px;
+}
+.rail[data-compact='true'] .item {
+    justify-content: center;
+    padding: 11px;
+}
+.rail[data-compact='true'] section + section {
+    border-top: 1px solid var(--color-line);
+    padding-top: 6px;
+}
+.trigger,
+.close,
+.shade {
+    display: none;
+}
+@media (max-width: 767px) {
+    .rail {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(88vw, 300px);
+    }
+    .rail[data-open='false'],
+    .fold {
+        display: none;
+    }
+    .close,
+    .trigger,
+    .shade {
+        display: block;
+    }
+    .trigger {
+        position: fixed;
+        left: 12px;
+        top: 10px;
+        padding: 8px;
+        border: 1px solid var(--color-line);
+        border-radius: 8px;
+        background: var(--color-panel);
+        z-index: 40;
+    }
+    .shade {
+        position: fixed;
+        z-index: 45;
+        inset: 0;
+        background: #000a;
+    }
+}

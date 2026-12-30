@@ -45,10 +45,11 @@ export function MapConverter({ projectSlug }: { projectSlug?: string }) {
     }
     const unavailable = (formats.data ?? []).filter((c) => c.available)
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
-            <h1 className="text-[15px] font-semibold tracking-tight">Map Converter{projectSlug ? <span className="ml-2 text-[12px] font-normal text-muted">{projectSlug}</span> : null}</h1>
-            <p className="mt-1 text-[12.5px] text-dim">Convert between BSP, VMF, Quake .map, GameSpice maps and glTF. Chained steps run as one job; the textures are matched to the Asset Manager and reported below.</p>
-            <section className="mt-3 rounded-lg border border-line bg-panel p-3">
+        <div className="panel-wrap panel-content">
+            <div className="panel-head"><h1>Map converter{projectSlug ? <span className="ml-2 text-[12px] font-normal text-muted">{projectSlug}</span> : null}</h1>
+            <Link className="btn" href="/tools/maps">Back to maps</Link></div>
+            <p className="text-sm text-dim">Convert between BSP, VMF, Quake .map, GameSpice maps and glTF. Chained steps run as one job; the textures are matched to the Asset Manager and reported below.</p>
+            <section className="glow-card mt-5 p-5">
                 <div className="flex flex-wrap items-end gap-3">
                     <div className="grid gap-1"><span className="label">Map file</span><button className="btn" onClick={() => input.current?.click()}>{file ? `${file.name} (${kb(file.size)})` : 'Choose a file'}</button><input ref={input} type="file" hidden accept=".bsp,.vmf,.map,.json,.glb,.gltf,.obj,.fbx,.dae" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
                     {from === 'gs-map' && <div className="grid gap-1"><span className="label">Geometry (.bin, mesh maps)</span><button className="btn" title="A GameSpice mesh map is a .json manifest plus its .bin geometry" onClick={() => binInput.current?.click()}>{bin ? `${bin.name} (${kb(bin.size)})` : 'Choose the .bin'}</button><input ref={binInput} type="file" hidden accept=".bin" onChange={(e) => setBin(e.target.files?.[0] ?? null)} /></div>}
@@ -60,7 +61,7 @@ export function MapConverter({ projectSlug }: { projectSlug?: string }) {
                 {!!unavailable.length && <details className="mt-2 text-[11.5px] text-muted"><summary className="cursor-pointer">{unavailable.length} converter{unavailable.length > 1 ? 's' : ''} unavailable on this machine</summary>{unavailable.map((c) => <p key={c.id}>{c.label}: {c.available}</p>)}</details>}
             </section>
             {job.data && <JobPanel job={job.data} />}
-            <section className="mt-4">
+            <section className="glow-card mt-5 overflow-x-auto p-5">
                 <h2 className="mb-1 text-[12px] font-medium text-muted">Recent jobs</h2>
                 <table className="w-full text-[12.5px]"><tbody>{(jobs.data ?? []).map((j) => (
                     <tr key={j.id} className="cursor-pointer border-b border-line/50 hover:bg-hover" onClick={() => setJobId(j.id)}><td className="py-1 pr-2 tabular-nums text-dim">#{j.id}</td><td className="px-2">{j.input}</td><td className="px-2 text-dim">{j.from} to {j.to}</td><td className={`px-2 ${STATUS[j.status] ?? ''}`}>{j.status}</td><td className="px-2 text-muted">{j.createdAt.slice(0, 16).replace('T', ' ')}</td></tr>
@@ -75,7 +76,7 @@ function JobPanel({ job }: { job: JobView }) {
     const m = job.report.materials ?? []
     const c = job.report.counts ?? {}
     return (
-        <section className="mt-3 rounded-lg border border-line bg-panel p-3">
+        <section className="glow-card mt-5 p-5">
             <div className="flex items-baseline justify-between"><h2 className="text-[13px] font-semibold">Job #{job.id}: {job.input} to {job.to}</h2><span className={`text-[12px] ${STATUS[job.status] ?? ''}`}>{job.status} {Math.round(job.progress * 100)}%</span></div>
             <div className="mt-2 h-1.5 overflow-hidden rounded bg-hover"><div className={`h-full ${job.status === 'failed' ? 'bg-red-400' : 'bg-accent'}`} style={{ width: `${Math.round(job.progress * 100)}%` }} /></div>
             {job.error && <p className="mt-2 text-[12.5px] text-red-300">{job.error}</p>}

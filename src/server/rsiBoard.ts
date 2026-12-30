@@ -90,7 +90,7 @@ export async function loadBoard(tierParam: string | undefined, q: PageQuery, bq:
          ORDER BY ${CAUSE_SORT[cq.sort] ?? "sev"} ${cq.dir === "desc" ? "DESC" : "ASC"}, assets DESC, domain, code, pack LIMIT ? OFFSET ?`, ...cargs, cq.size, offsetOf(ctotal, cq))
     const causes = causeRows.map((r): BoardCause => ({
         domain: r.domain, code: r.code, pack: r.pack, kind: causeKind(r.code), severity: ["error", "warn", "info"][nn(r.sev)] ?? "info", assets: nn(r.assets), findings: nn(r.findings), nextAction: r.nextAction,
-        href: `/?domain=${r.domain}&code=${encodeURIComponent(r.code)}&pack=${encodeURIComponent(r.pack)}&status=open${r.domain === "textures" ? `&tier=${tier}` : ""}#findings`,
+        href: `/tools/rsi/overview?domain=${r.domain}&code=${encodeURIComponent(r.code)}&pack=${encodeURIComponent(r.pack)}&status=open${r.domain === "textures" ? `&tier=${tier}` : ""}#findings`,
     }))
     const total = nn(totalRow[0].c)
     const off = offsetOf(total, q)

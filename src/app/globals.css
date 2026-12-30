@@ -2,86 +2,436 @@
 @plugin '@tailwindcss/typography';
 
 @theme {
-    --color-bg: #05070f;
-    --color-panel: #0c1020;
-    --color-panel-2: #121731;
-    --color-hover: #1a2040;
-    --color-line: #1e2546;
-    --color-line-strong: #2c355f;
-    --color-glow: #8b8cf8;
-    --color-fg: #e4e5e9;
-    --color-dim: #a3a7b1;
-    --color-muted: #6c717c;
-    --color-accent: #8b8cf8;
+    --color-bg: #080d18;
+    --color-panel: #111727;
+    --color-panel-2: #192137;
+    --color-hover: #232c45;
+    --color-line: #2b3349;
+    --color-line-strong: #46516c;
+    --color-glow: #aaa6ff;
+    --color-fg: #edf0fa;
+    --color-dim: #a0abc2;
+    --color-muted: #8995b0;
+    --color-accent: #aaa6ff;
     --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-serif;
     --font-mono: ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
 }
 
-:root { color-scheme: dark; }
-html, body { background: var(--color-bg); color: var(--color-fg); }
+:root {
+    color-scheme: dark;
+}
+html,
+body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+}
 
-/* ---------- night theme ---------- */
-/* The sky: a navy to black gradient with two faint nebula glows, fixed behind everything. */
 @utility night-sky {
-    background:
-        radial-gradient(ellipse 60% 40% at 85% 0%, rgb(99 102 241 / 0.14), transparent 70%),
-        radial-gradient(ellipse 50% 35% at 0% 100%, rgb(56 189 248 / 0.07), transparent 70%),
-        linear-gradient(180deg, #0a1026 0%, #060912 55%, #03040a 100%);
-    background-attachment: fixed;
+    background: var(--color-bg);
 }
-/* Stars: three layers of tiny dots on a pseudo element, twinkling slowly (still for reduced motion). */
-.starfield { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-.starfield::before, .starfield::after {
-    content: ''; position: absolute; inset: -50%;
-    background-image:
-        radial-gradient(1px 1px at 20px 30px, #fff9, transparent 60%),
-        radial-gradient(1px 1px at 140px 80px, #c7d2fe99, transparent 60%),
-        radial-gradient(1.5px 1.5px at 260px 190px, #fffb, transparent 60%),
-        radial-gradient(1px 1px at 330px 40px, #fff7, transparent 60%),
-        radial-gradient(1px 1px at 80px 250px, #a5b4fc88, transparent 60%),
-        radial-gradient(1px 1px at 390px 300px, #fff6, transparent 60%);
-    background-size: 420px 340px;
-    animation: twinkle 9s ease-in-out infinite alternate;
-}
-.starfield::after { background-size: 610px 470px; opacity: 0.6; animation-duration: 13s; animation-delay: -4s; }
-@keyframes twinkle { from { opacity: 0.35; } to { opacity: 0.9; } }
-@media (prefers-reduced-motion: reduce) { .starfield::before, .starfield::after { animation: none; } }
 @utility glow-card {
-    @apply rounded-xl border border-line bg-panel/80 backdrop-blur;
-    box-shadow: 0 0 0 1px rgb(139 140 248 / 0.05), 0 10px 40px -12px rgb(99 102 241 / 0.35);
+    @apply rounded-[14px] border border-line bg-panel;
+    box-shadow: 0 6px 18px #0002;
 }
-@utility glow-text { text-shadow: 0 0 18px rgb(139 140 248 / 0.55); }
+@utility glow-text {
+    color: var(--color-fg);
+}
 @utility nav-active {
     @apply bg-accent/12 text-fg;
-    box-shadow: inset 2px 0 0 var(--color-accent), 0 0 18px -6px rgb(139 140 248 / 0.6);
+    box-shadow: inset 3px 0 0 var(--color-accent);
 }
-body { font-size: 13px; -webkit-font-smoothing: antialiased; }
-::selection { background: color-mix(in oklab, var(--color-accent) 40%, transparent); }
-* { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+body {
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+}
+::selection {
+    background: color-mix(in oklab, var(--color-accent) 40%, transparent);
+}
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+}
 /* What you type is what is stored. A ligature font (JetBrains Mono is in the mono stack, Inter in the sans one) draws
    -> and => as one arrow glyph, which in an editable box makes the caret jump over two characters and Backspace look
    like it ate the wrong one. Off for every editable control; rendered Markdown keeps them. */
-input, textarea { font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'calt' 0; }
-textarea, pre { tab-size: 4; }
-@utility md-editor { @apply resize-y whitespace-pre-wrap; }
+input,
+textarea {
+    font-variant-ligatures: none;
+    font-feature-settings:
+        'liga' 0,
+        'calt' 0;
+}
+textarea,
+pre {
+    tab-size: 4;
+}
+@utility md-editor {
+    @apply resize-y whitespace-pre-wrap;
+}
 
 @utility input {
-        @apply rounded-md border border-line bg-panel-2 px-2.5 py-1.5 text-[13px] text-fg outline-none placeholder:text-muted
+    @apply rounded-lg border border-line bg-[#0b101e] px-3 py-2 text-[14px] text-fg outline-none placeholder:text-muted
             transition focus:border-accent/60 focus:ring-2 focus:ring-accent/15;
-    }
-@utility select { @apply input cursor-pointer py-1 pr-6; }
+}
+@utility select {
+    @apply input cursor-pointer pr-7;
+}
 @utility btn {
-        @apply inline-flex items-center gap-1.5 rounded-md border border-line bg-panel-2 px-2.5 py-1 text-[12px] text-dim
+    @apply inline-flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 px-3 py-2 text-[13px] text-fg
             transition hover:border-line-strong hover:bg-hover hover:text-fg disabled:opacity-40;
-    }
+}
 @utility btn-primary {
-        @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-[#0b0b1a]
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#968aff] bg-[#7568ef] px-3 py-2 text-[13px] font-semibold text-white
             transition hover:brightness-110 disabled:opacity-40;
-    }
-@utility icon-btn { @apply grid size-6 place-items-center rounded text-muted transition hover:bg-hover hover:text-fg; }
-@utility label { @apply text-[11px] font-medium uppercase tracking-wide text-muted; }
-@utility md { @apply prose prose-invert prose-sm max-w-none prose-headings:font-semibold prose-a:text-accent prose-code:rounded
+}
+@utility icon-btn {
+    @apply grid size-8 place-items-center rounded-lg text-dim transition hover:bg-hover hover:text-fg;
+}
+@utility label {
+    @apply text-[12px] font-medium text-dim;
+}
+@utility md {
+    @apply prose prose-invert prose-sm max-w-none prose-headings:font-semibold prose-a:text-accent prose-code:rounded
         prose-code:bg-panel-2 prose-code:px-1 prose-code:py-0.5 prose-code:font-normal prose-code:before:content-none
         prose-code:after:content-none prose-pre:border prose-pre:border-line prose-pre:bg-panel prose-table:text-[12px]
-        prose-th:border prose-th:border-line prose-th:px-2 prose-td:border prose-td:border-line prose-td:px-2; }
+        prose-th:border prose-th:border-line prose-th:px-2 prose-td:border prose-td:border-line prose-td:px-2;
+}
 
+/* Shared panel surfaces, including pages with their own editors and visualizations. */
+.workspace {
+    container-type: inline-size;
+}
+.workspace > :where(div, section) {
+    min-width: 0;
+}
+.workspace :where(button:not(:disabled), summary) {
+    cursor: pointer;
+}
+.workspace :where(input, select, textarea, button, a, summary):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+.workspace :where(input, select, textarea) {
+    max-width: 100%;
+}
+.workspace input[type='checkbox'],
+.workspace input[type='radio'] {
+    accent-color: #9086ff;
+}
+.workspace :where(h1:not(.md h1)) {
+    font-size: clamp(23px, 2.4cqi, 29px);
+    font-weight: 650;
+    line-height: 1.3;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+}
+.workspace :where(h2:not(.md h2)) {
+    font-size: 16px;
+    font-weight: 620;
+    letter-spacing: -0.015em;
+}
+.workspace :where(h1, h2) > :where(span.text-muted) {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+.workspace :where(.max-w-6xl) {
+    max-width: 1580px;
+}
+.workspace :where(.rounded-lg, .rounded-xl):where(.border-line):not(:where(input, select, textarea, button)) {
+    background-color: var(--color-panel);
+    border-radius: 14px;
+}
+.workspace :where(.border-line):where(input, select, textarea) {
+    border-radius: 8px;
+    background: #0b101e;
+    color: var(--color-fg);
+    padding: 8px 11px;
+    font-size: 13px;
+}
+.workspace :where(select.border-line) {
+    padding-right: 25px;
+}
+.workspace :where(button.btn-primary) {
+    color: white;
+    background: #7568ef;
+}
+.workspace :where(.text-muted) {
+    color: var(--color-muted);
+}
+.workspace :where(table:not(.md table)) {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+}
+.workspace :where(table:not(.md table)) :where(th, td) {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--color-line);
+}
+.workspace :where(table:not(.md table)) :where(th) {
+    background: #171f33;
+    font-weight: 550;
+    color: #b6c2da;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.workspace :where(table:not(.md table)) :where(tbody tr:last-child td) {
+    border-bottom: 0;
+}
+.workspace :where(table:not(.md table)) :where(tbody tr:hover) {
+    background-color: #192137;
+}
+.workspace :where(table:not(.md table)) :where(td > a:hover) {
+    color: var(--color-accent);
+}
+.workspace :where(table:not(.md table)) :where(th:first-child) {
+    border-top-left-radius: 10px;
+}
+.workspace :where(table:not(.md table)) :where(th:last-child) {
+    border-top-right-radius: 10px;
+}
+.workspace :where(table:not(.md table)) :where(td select) {
+    padding: 5px 9px;
+}
+.workspace :where(.panel-table) {
+    background: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    overflow-x: auto;
+}
+.workspace :where(.panel-table) table {
+    min-width: 100%;
+}
+.workspace :where(.panel-tabs) {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--color-line);
+    margin: 16px 0 22px;
+}
+.workspace :where(.panel-tabs) a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 0;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--color-dim);
+    border-bottom: 2px solid transparent;
+}
+.workspace :where(.panel-tabs) a:hover {
+    color: var(--color-fg);
+}
+.workspace :where(.panel-tabs) a[aria-current='page'] {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+}
+.workspace :where(.panel-tabs) small {
+    font-weight: 500;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.workspace :where(.panel-head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+.workspace :where(.panel-head) p {
+    color: var(--color-dim);
+    font-size: 13px;
+    margin-top: 6px;
+}
+.workspace :where(.panel-wrap) {
+    padding: clamp(16px, 2.3cqi, 36px);
+    margin: auto;
+    max-width: 1580px;
+}
+.workspace :where(.panel-content) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.workspace :where(.panel-content) :where(figure, section) {
+    min-width: 0;
+}
+.workspace :where(.panel-content) :where(figure) {
+    padding: 20px;
+}
+.workspace :where(.panel-content) :where(figcaption > span > span:first-child) {
+    font-size: 16px;
+    font-weight: 600;
+}
+.workspace :where(.panel-content) :where(figcaption > span > span + span) {
+    font-size: 12px;
+    margin-top: 5px;
+}
+.workspace :where(.panel-content) :where(.stat-tile) {
+    display: grid;
+    gap: 6px;
+    padding: 20px;
+}
+.workspace :where(.stat-tile) :where(span:first-child) {
+    font-size: 13px;
+    color: var(--color-dim);
+}
+.workspace :where(.stat-tile) :where(span:nth-child(2)) {
+    font-size: 27px;
+    letter-spacing: -0.03em;
+}
+.workspace :where(.panel-content) :where(pre) {
+    overflow: auto;
+    max-width: 100%;
+}
+.workspace :where(.panel-content) :where(.data-controls) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 14px;
+}
+.workspace :where(.data-controls) input {
+    flex: 1 1 210px;
+    max-width: 380px;
+    min-width: 0;
+}
+.workspace :where(.data-controls) select {
+    min-width: 112px;
+}
+.workspace :where(.panel-content) :where(.data-pagination) {
+    padding: 14px 0;
+}
+.workspace :where(.panel-content) :where(.data-pagination) :where(button, select, input) {
+    min-height: 31px;
+    border-radius: 7px;
+}
+.workspace :where(.panel-content) :where(.data-pagination) :where(button) {
+    padding-inline: 12px;
+}
+.workspace :where(.panel-content) :where(.data-pagination) :where(select, input) {
+    padding: 5px 8px;
+}
+.workspace :where(.panel-content) :where(.data-pagination) select {
+    padding-right: 22px;
+}
+.workspace :where(.panel-content) :where(.data-pagination) button:disabled {
+    cursor: default;
+}
+.workspace :where(.panel-content) :where(.data-pagination) button:hover:not(:disabled) {
+    background: var(--color-hover);
+}
+@container (max-width:780px) {
+    .workspace :where(.panel-tabs) {
+        gap: 4px 18px;
+    }
+    .workspace :where(.panel-tabs) a {
+        padding: 7px 0;
+    }
+    .workspace :where(.panel-content) :where(.panel-table) {
+        max-width: 100%;
+    }
+    .workspace :where(.panel-content) :where(.panel-head) {
+        align-items: flex-start;
+    }
+}
+.workspace :where(.panel-tabs) button {
+    font-size: 13px;
+    font-weight: 550;
+    padding: 10px 0;
+    border-bottom: 2px solid transparent;
+    color: var(--color-dim);
+}
+.workspace :where(.panel-tabs) button[aria-pressed='true'] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+.workspace :where(.panel-tabs) button:hover {
+    color: var(--color-fg);
+}
+.workspace :where(.panel-table, .glow-card, .input, .select) {
+    min-width: 0;
+}
+.workspace :where(.panel-head) > * {
+    min-width: 0;
+}
+.workspace :where(.panel-head) :where(.btn) {
+    white-space: nowrap;
+}
+@container (max-width: 620px) {
+    .workspace :where(.panel-tabs) button {
+        padding: 7px 0;
+    }
+    .workspace :where(.data-controls) input {
+        max-width: 100%;
+    }
+    .workspace :where(.data-controls) select {
+        flex: 1 1 120px;
+    }
+    .workspace :where(.data-controls) label input {
+        width: 75px;
+    }
+    .workspace :where(.panel-table) {
+        border-radius: 10px;
+    }
+    .workspace :where(.panel-table) :where(th, td) {
+        padding: 10px;
+    }
+    .workspace :where(.panel-content) :where(.glow-card) {
+        padding: 16px;
+    }
+}
+
+/* On phones the task title, status and priority controls stay together. */
+@container (max-width: 740px) {
+    .task-list table,
+    .task-list tbody {
+        display: block;
+    }
+    .task-list thead {
+        display: block;
+        overflow: auto;
+    }
+    .task-list thead tr {
+        display: flex;
+        width: max-content;
+    }
+    .task-list thead th {
+        padding: 9px 11px;
+    }
+    .task-list tbody tr {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px 10px;
+        padding: 14px;
+        border-bottom: 1px solid var(--color-line);
+    }
+    .task-list tbody td {
+        padding: 0;
+        border: 0;
+        min-width: 0;
+    }
+    .task-list td[data-column='title'] {
+        order: -1;
+        flex-basis: 100%;
+        font-weight: 600;
+        white-space: normal;
+    }
+    .task-list td[data-column='status'] {
+        margin-left: auto;
+    }
+    .task-list td[data-column='move'] {
+        margin-left: auto;
+    }
+    .task-list td:empty,
+    .task-list th:empty {
+        display: none;
+    }
+    .task-list td[colspan] {
+        flex-basis: 100%;
+        padding: 20px;
+    }
+    .task-list tbody tr:last-child {
+        border-bottom: 0;
+    }
+}

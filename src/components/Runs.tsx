@@ -40,7 +40,7 @@ export function RunList() {
     ]
     const opts = (xs?: string[]) => (xs ?? []).map((value) => ({ value }))
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <div className="mb-3">
                 <h1 className="text-[15px] font-semibold tracking-tight">
                     Runs &amp; reports<span className="ml-2 text-[12px] font-normal tabular-nums text-muted">{data?.total ?? ''}</span>
@@ -122,7 +122,7 @@ export function RunDetail({ id }: { id: number }) {
                 <StatusPill status={r.status} />
                 {running && (
                     <button className="btn ml-auto" disabled={stop.isPending}
-                        onClick={() => confirm(`Stop run #${r.id}? Claude and everything it started get SIGTERM.`) && stop.mutate({ id: r.id })}>
+                        onClick={() => confirm(`Stop run #${r.id}? The runner and its child processes get SIGTERM.`) && stop.mutate({ id: r.id })}>
                         ■ Stop
                     </button>
                 )}
@@ -171,7 +171,7 @@ function LiveLog({ log }: { log: string }) {
                 className="mt-2 max-h-[60vh] overflow-auto rounded-lg border border-line bg-panel/60 px-4 py-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-dim">
                 {log || 'Waiting for output…'}
             </pre>
-            <p className="mt-1 text-[11px] text-muted">The runner&apos;s own output, refreshed every few seconds. Claude&apos;s work shows up in the notes and report as it records them.</p>
+            <p className="mt-1 text-[11px] text-muted">The runner&apos;s own output, refreshed every few seconds. Agent activity shows up in the notes and report as it records them.</p>
         </section>
     )
 }

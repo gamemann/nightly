@@ -16,9 +16,9 @@ const none = (what: string) => `No ${what} match. Post some with the CLI or the 
 
 function Shell({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
     return (
-        <div className="mx-auto max-w-6xl p-6">
+        <div className="panel-wrap panel-content">
             <h1 className="mb-1 text-lg font-semibold">{title}</h1>
-            <p className="mb-4 text-[12px] text-dim">{hint}</p>
+            <p className="mb-5 text-sm text-dim">{hint}</p>
             {children}
         </div>
     )
@@ -72,7 +72,7 @@ const RELEASE_COLS: Column<Rel>[] = [
 ]
 type RelForm = { repo: string; version: string; channel: string; ci: string; changelog: string; rollback: string; deployedTo: string; isNew: boolean; env: string }
 const BLANK: RelForm = { repo: '', version: '', channel: 'stable', ci: 'unknown', changelog: '', rollback: '', deployedTo: '', isNew: true, env: '' }
-const field = 'rounded border border-line bg-panel px-2 py-1 text-[12px]'
+const field = 'input'
 function ReleasesInner() {
     const q = useFeed('releases')
     const d = api.feed.releases.useQuery(input(q), { placeholderData: keep })
@@ -93,7 +93,7 @@ function ReleasesInner() {
     const key = f ? { repo: f.repo, version: f.version, channel: f.channel || 'stable' } : null
     const up = (p: Partial<RelForm>) => setF((x) => (x ? { ...x, ...p } : x))
     return (
-        <Shell title="Releases & deploys" hint="Version, CI state, where it is deployed and the rollback target. Tags are synced hourly (nightly releases sync); everything here is also nightly releases add|set|deploy|undeploy|rm|sync|list">
+        <Shell title="Releases & deploys" hint="Deployment targets, CI status and rollback versions. Tags sync hourly.">
             <div className="mb-3 flex flex-wrap items-center gap-2">
                 <button className={field} onClick={() => { setMsg(''); setF({ ...BLANK }) }}>Add release</button>
                 <button className={field} disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? 'Syncing...' : 'Sync now'}</button>
@@ -152,7 +152,7 @@ function CrashesInner() {
         { key: 'edit', label: '', render: (r) => <EditBtn onClick={() => e.open(r.id, str(r, ['game', 'signature', 'version', 'platform', 'count', 'status', 'sample']))} /> },
     ]
     return (
-        <Shell title="Health & crashes" hint="Crashes grouped by signature; a fixed group reopens when it recurs. nightly crash add|list|edit|delete|set|scan|summary (scan runs hourly)">
+        <Shell title="Game crashes" hint="Game crashes grouped by signature. A fixed group reopens if it recurs.">
             <AddBtn label="Add crash" onClick={() => e.open(null, { status: 'open' })} />
             <RowForm e={e} fields={CRASH_FIELDS} />
             <DataTable cols={cols} data={d.data?.page ?? empty()} rowKey={(r) => r.id} sort={q.sort} dir={q.dir} q={q.q} active={q.f} searchHint="Search signature, sample, game" empty={none('crashes')}
@@ -191,7 +191,7 @@ function WebInner() {
     const delBudget = api.feed.deleteBudget.useMutation({ onSuccess: done, onError })
     const cols: Column<WebRow>[] = [...WEB_COLS, { key: 'edit', label: '', render: (r) => <EditBtn onClick={() => { setErr(''); setF({ budget: true, initial: { game: r.game, metric: r.metric, max: r.max == null ? '' : String(r.max), unit: r.unit } }) }} /> }]
     return (
-        <Shell title="Web checks" hint="Bundle size, web vitals and uptime as budgeted series; a sample over its budget opens an RSI finding. nightly webcheck add|budget|edit|delete|list|probe (probe runs every 15 minutes)">
+        <Shell title="Web checks" hint="Bundle size, web vitals and uptime. Samples over budget open an RSI finding.">
             <div className="mb-3 flex gap-2">
                 <button className={fieldCls} onClick={() => { setErr(''); setF({ budget: false, initial: {} }) }}>Add sample</button>
                 <button className={fieldCls} onClick={() => { setErr(''); setF({ budget: true, initial: {} }) }}>Set budget</button>
@@ -222,7 +222,7 @@ function PlaytestsInner() {
     const e = useRowEditor('playtest', () => utils.feed.playtests.invalidate())
     const cols: Column<Play>[] = [...PLAY_COLS, { key: 'edit', label: '', render: (r) => <EditBtn onClick={() => e.open(r.id, str(r, ['game', 'build', 'tester', 'rating', 'tags', 'text']))} /> }]
     return (
-        <Shell title="Playtests & feedback" hint="Tester notes per build with a 1-5 rating and tags. nightly playtest add|list|edit|delete|summary|record|import-perf (bot runs: nightly playtest record, scheduled daily)">
+        <Shell title="Playtests & feedback" hint="Tester notes, ratings and tags by build.">
             <AddBtn label="Add playtest" onClick={() => e.open(null, {})} />
             <RowForm e={e} fields={PLAY_FIELDS} />
             <DataTable cols={cols} data={d.data?.page ?? empty()} rowKey={(r) => r.id} sort={q.sort} dir={q.dir} q={q.q} active={q.f} searchHint="Search feedback, tags, build, tester" empty={none('playtests')}
@@ -249,7 +249,7 @@ function ContentInner() {
     const e = useRowEditor('content', () => utils.feed.content.invalidate())
     const cols: Column<Stat>[] = [...CONTENT_COLS, { key: 'edit', label: '', render: (r) => <EditBtn onClick={() => e.open(r.id, str(r, ['game', 'category', 'name', 'metric', 'value', 'min', 'max']))} /> }]
     return (
-        <Shell title="Content & balance" hint="Balance numbers per item; a value outside its [min, max] band opens an RSI finding. nightly content add|list|edit|delete|summary|scan (scan runs daily)">
+        <Shell title="Content & balance" hint="Values outside an item’s target range open an RSI finding.">
             <AddBtn label="Add stat" onClick={() => e.open(null, {})} />
             <RowForm e={e} fields={CONTENT_FIELDS} />
             <DataTable cols={cols} data={d.data?.page ?? empty()} rowKey={(r) => r.id} sort={q.sort} dir={q.dir} q={q.q} active={q.f} searchHint="Search name, metric, category" empty={none('content stats')}

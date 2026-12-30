@@ -132,7 +132,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
         if (b && (b.bottom < 0 || b.top > window.innerHeight)) viewerBox.current!.scrollIntoView({ behavior: "smooth", block: "center" })
     }
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <h1 className="text-[15px] font-semibold tracking-tight"><Link href={d.tab === "maps" ? "/tools/maps" : "/tools/assets"} className="hover:text-sky-300">{d.tab === "maps" ? "Maps" : "Assets"}</Link> <span className="text-muted">/</span> <Link href={listHref(d.tab, { pack: d.pack })} className="hover:text-sky-300">{d.pack}</Link> <span className="text-muted">/</span> <span title={d.weaponId}>{d.display}</span> <span className="font-mono text-[11px] font-normal text-muted">{d.weaponId}</span></h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
                 <span className={`text-[22px] font-semibold tabular-nums ${scoreCls(d.score)}`}>{d.score}</span>

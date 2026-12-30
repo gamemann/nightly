@@ -148,12 +148,13 @@ export function Assets({ data, agg, kinds, sources, trend = [], packNames }: { d
     ]
     if (!agg.total && !sources) return <FirstRun />
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
-            <h1 className="text-[15px] font-semibold tracking-tight">Assets <span className="text-muted">(RSI)</span></h1>
-            <p className="mt-0.5 mb-3 text-[12px] text-muted">
-                Every model of every source (packs and games): model, textures, animations and sounds with quality flags and a score, judged against the budget of its kind. {agg.total.toLocaleString("en-GB")} assets, {agg.audited.toLocaleString("en-GB")} audited, the rest listed from a directory scan
-                (<code className="font-mono">nightly assets scan</code>; audits arrive with <code className="font-mono">nightly assets ingest audit.json</code> or POST /api/assets/ingest). Previews come from <code className="font-mono">nightly assets thumbs</code>. <Link className="text-sky-300 hover:underline" href="/tools/assets/sources">Sources and kinds</Link>
-            </p>
+        <div className="panel-wrap panel-content">
+
+            <div className="mb-5 flex flex-wrap gap-4 text-sm text-dim">
+                <span>{agg.total.toLocaleString("en-GB")} assets</span>
+                <span>{agg.audited.toLocaleString("en-GB")} audited</span>
+                <span>{(agg.total-agg.audited).toLocaleString("en-GB")} awaiting audit</span>
+            </div>
             <AssetCharts agg={agg} tab={tab} set={set} trend={trend} />
             <div className="mb-2 flex flex-wrap gap-1.5" hidden={placeTab}>
                 {kindList.map((k) => (
@@ -162,7 +163,7 @@ export function Assets({ data, agg, kinds, sources, trend = [], packNames }: { d
                     </button>
                 ))}
             </div>
-            <div className="mb-3 flex gap-1 border-b border-line">
+            <div className="mb-4 flex flex-wrap gap-1 border-b border-line">
                 {TABS.map(([t, l]) => (
                     <button key={t} onClick={() => set({ ...CLEAR, tab: t === "entities" ? "" : t, sort: "", dir: "" })} className={`-mb-px border-b-2 px-3 py-1.5 text-[13px] ${t === tab ? "border-sky-400 text-fg" : "border-transparent text-dim hover:text-fg"}`}>
                         {l} <span className="text-[11px] text-muted">{agg.tabCounts[t]}</span>
@@ -184,7 +185,7 @@ export function Assets({ data, agg, kinds, sources, trend = [], packNames }: { d
 function FirstRun() {
     return (
         <div className="mx-auto max-w-2xl px-6 py-10 max-md:px-3">
-            <h1 className="text-[15px] font-semibold tracking-tight">Assets <span className="text-muted">(RSI)</span></h1>
+
             <div className="mt-4 rounded-lg border border-line bg-panel/60 p-5">
                 <div className="text-[14px] font-medium">Add your first source</div>
                 <p className="mt-1 text-[12.5px] text-dim">A source is a directory with the models, textures and sounds of one asset pack or game. Nightly scans it, lists every model by kind (prop, avatar, weapon, vehicle and so on), checks it against the budget of its kind and puts the findings on the RSI board.</p>

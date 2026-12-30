@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { EFFORTS, MODELS, MODES } from './types'
+import { EFFORTS, MODES } from './types'
 
 export type Opts = { model: string; effort: string; mode: string }
 export const DEFAULT_OPTS: Opts = { model: '', effort: '', mode: 'default' }
@@ -8,9 +8,7 @@ export const DEFAULT_OPTS: Opts = { model: '', effort: '', mode: 'default' }
 export function Pickers({ opts, set }: { opts: Opts; set: (o: Opts) => void }) {
     return (
         <div className="flex flex-wrap items-center gap-1.5">
-            <select className="select !w-auto !py-0.5 text-[12px]" title="Model" value={opts.model} onChange={(e) => set({ ...opts, model: e.target.value })}>
-                {MODELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
+            <input className="input w-40" aria-label="Model" placeholder="Default model" value={opts.model} onChange={(e) => set({ ...opts, model: e.target.value })} />
             <select className="select !w-auto !py-0.5 text-[12px]" title="Reasoning effort" value={opts.effort} onChange={(e) => set({ ...opts, effort: e.target.value })}>
                 <option value="">Effort: default</option>
                 {EFFORTS.map((v) => <option key={v} value={v}>Effort: {v}</option>)}
@@ -34,11 +32,11 @@ export function Composer({ opts, setOpts, busy, disabled, hint, onSend, onInterr
         await onSend(t)
     }
     return (
-        <div className="border-t border-line bg-panel p-3">
+        <div className="border-t border-line bg-panel p-4">
             <div className="mx-auto max-w-4xl">
                 <textarea
                     className="input min-h-[72px] w-full resize-y font-sans text-[13px]" value={text} disabled={disabled}
-                    placeholder={placeholder ?? 'Message Claude. Enter sends, Shift+Enter adds a line'}
+                    placeholder={placeholder ?? 'Write a message. Enter sends, Shift+Enter adds a line'}
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go() } }}
                 />

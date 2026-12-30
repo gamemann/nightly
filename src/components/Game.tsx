@@ -41,7 +41,7 @@ export function GamePage({ slug }: { slug: string }) {
     const d = q.data
     const count: Record<Tab, number | undefined> = { items: d?.items, runs: d?.runs, media: d?.media, reviews: d?.reviews, qa: d?.qa }
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <h1 className="text-[15px] font-semibold tracking-tight">{gameLabel(slug)} <span className="font-mono text-[11px] font-normal text-muted">{slug}</span></h1>
             <div className="mt-3 mb-4 flex flex-wrap gap-1 border-b border-line text-[13px]">
                 {TABS.map((t) => (

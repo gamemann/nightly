@@ -5,7 +5,7 @@ import { getViewer } from '~/server/transcriptsAccess'
 import { viewerFromRequest } from '~/server/auth'
 
 // Server-sent events for one conversation. Read-only: it stat-polls the session file (so a VS Code window writing to the same
-// session shows up too) and, while a panel run is live, tails that run's out.ndjson for the partial text claude is typing.
+// session shows up too) and, while a panel run is live, tails that run's out.ndjson for the partial text the agent is producing.
 //   event: changed   {size}                      the jsonl grew: the client fetches `transcripts.messages({after})`
 //   event: delta     {kind:'text'|'thinking', text}   streamed fragment of the entry in progress
 //   event: turn      {state:'running'|'idle', costUsd?, isError?}
@@ -35,7 +35,7 @@ export async function GET(req: Request) {
     const account = await viewerFromRequest(req)
     if (!account) return Response.json({ error: 'sign in first' }, { status: 401 })
     const v = await getViewer({ db, viewer: account })
-    const rows = (await db.$queryRawUnsafe('SELECT filePath, sessionId, osUser FROM Transcript WHERE id = ?', id)) as Row[]
+    const rows = (await db.$queryRawUnsafe('SELECT filePath, sessionId, osUser, provider FROM Transcript WHERE id = ?', id)) as Row[]
     if (!rows[0] || !v.can('transcripts.view') || !v.canSee(String(rows[0].osUser))) return Response.json({ error: 'not found' }, { status: 404 })
     const file = String(rows[0].filePath), session = String(rows[0].sessionId)
     const enc = new TextEncoder()
@@ -56,7 +56,7 @@ export async function GET(req: Request) {
                     const n = size(file)
                     if (n !== last) { last = n; send('changed', { size: n }) }
                     if (tickN++ % 4 === 0) {   // the run lookup is a query: every 2 s is plenty
-                        const r = (await db.$queryRawUnsafe(`SELECT id, dir, status FROM TranscriptRun WHERE status IN ('starting','running','idle') AND (transcriptId = ? OR sessionId = ?) ORDER BY id DESC LIMIT 1`, id, session)) as Row[]
+                        const r = (await db.$queryRawUnsafe(`SELECT id, dir, status FROM TranscriptRun WHERE status IN ('starting','running','idle') AND provider = ? AND osUser = ? AND (transcriptId = ? OR sessionId = ?) ORDER BY id DESC LIMIT 1`, rows[0].provider,rows[0].osUser,id, session)) as Row[]
                         const nid = r[0] ? Number(r[0].id) : null
                         if (nid !== runId) {
                             runId = nid; runDir = r[0] ? String(r[0].dir) : ''

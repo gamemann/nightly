@@ -63,9 +63,9 @@ export function Reviews({ data }: { data: Data }) {
     const setState = (v: string) => set({ state: v })
     const toggle = (k: string) => setOpen((o) => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n })
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <h1 className="text-[15px] font-semibold tracking-tight">Reviews</h1>
-            <p className="mt-0.5 mb-3 text-[12px] text-muted">Animation clips, filmstrips and sounds waiting for a look. Verdict good / still wrong with a note that builders read back with <code className="font-mono">nightly review open KEY</code>. Task tickets in review status are under Review in the sidebar.</p>
+            <p className="mt-0.5 mb-3 text-[12px] text-muted">Animation clips, filmstrips and sounds waiting for a look. Verdict good / still wrong with a note that builders read back with <code className="font-mono">nightly review open KEY</code>. </p>
             {data.totalReviews > 0 && <ReviewCharts charts={charts} onState={setState} onOpen={(k) => { set({ q: k, state: "", game: "" }); setOpen((o) => new Set(o).add(k)) }} />}
             <ListControls q={query.q} active={query.f} sort={query.sort} dir={query.dir} sorts={SORTS.map(([key, label]) => ({ key, label }))} searchHint="Search title or key"
                 filters={[{ key: "state", label: "Verdict", options: [{ value: "todo", label: `not reviewed (${part("todo")})` }, { value: "good", label: `good (${part("good")})` }, { value: "wrong", label: `still wrong (${part("wrong")})` }] },
@@ -76,7 +76,7 @@ export function Reviews({ data }: { data: Data }) {
                     <div key={r.key} id={`review-${r.key}`} className="scroll-mt-4">
                         <button onClick={() => toggle(r.key)} className="flex w-full flex-wrap items-baseline gap-3 rounded-lg border border-line px-4 py-2.5 text-left hover:bg-hover/40">
                             <span className="w-3 text-[11px] text-muted">{open.has(r.key) ? "▾" : "▸"}</span>
-                            <span className="text-[13px] font-semibold">{r.title}</span>
+                            <span className="text-sm font-semibold">{r.title}</span>
                             <code className="font-mono text-[11px] text-muted">{r.key}</code>
                             <span className="rounded bg-hover px-1.5 text-[11px] text-dim">{gameLabel(r.game)}</span>
                             <span className="ml-auto flex gap-2 text-[11px]">
@@ -110,7 +110,7 @@ function ReviewCard({ r }: { r: Data["page"]["rows"][number] }) {
     return (
         <section className="rounded-lg border border-line">
             <header className="flex flex-wrap items-baseline gap-3 border-b border-line px-4 py-2.5">
-                <h2 className="text-[13px] font-semibold">{r.title}</h2>
+                <h2 className="text-sm font-semibold">{r.title}</h2>
                 <code className="font-mono text-[11px] text-muted">{r.key}</code>
                 <span className="ml-auto text-[11px] text-dim">{c.total} entries, {c.good} good, {c.wrong} still wrong, {c.todo} not reviewed</span>
             </header>

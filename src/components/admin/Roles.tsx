@@ -14,7 +14,7 @@ export function AdminRoles() {
     const [open, setOpen] = useState<number | 'new' | null>(null)
     return (
         <div>
-            <PageHeader title="Roles" sub="Permission sets given to users." actions={<button className="btn-primary" onClick={() => setOpen(open === 'new' ? null : 'new')}>New role</button>} />
+            <PageHeader title="Roles & permissions" sub="Permission sets given to users." actions={<button className="btn-primary" onClick={() => setOpen(open === 'new' ? null : 'new')}>New role</button>} />
             <div className="space-y-4 p-6">
                 <ErrorLine error={q.error} />
                 {open === 'new' && <RoleForm done={() => setOpen(null)} />}

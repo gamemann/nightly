@@ -23,9 +23,9 @@ export function Pagination({ p, ns = '' }: { p: Pick<Paged<unknown>, 'total' | '
     const { set } = useUrlParams(ns)
     const [jump, setJump] = useState('')
     const go = (n: number) => set({ page: n <= 1 ? '' : String(Math.min(p.pages, n)) })
-    const btn = 'rounded border border-line px-2 py-0.5 text-[12px] enabled:hover:bg-hover disabled:opacity-40'
+    const btn = 'btn'
     return (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-2 text-[12px] text-dim">
+        <div className="data-pagination flex flex-wrap items-center justify-between gap-2 text-[12px] text-dim">
             <span className="tabular-nums">rows {p.from.toLocaleString("en-GB")}-{p.to.toLocaleString("en-GB")} of {p.total.toLocaleString("en-GB")}</span>
             <span className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-1">per page

@@ -1,19 +1,22 @@
 "use client"
 import Link from "next/link"
+import { providerLabel } from "~/lib/providers"
+import { ClientTabs } from "./shell/ClientTabs"
+import { USAGE_TABS } from "./usage/tabs"
 import { useMemo, useState } from "react"
 import { api, type RouterOutputs } from "~/trpc/react"
 import { ago } from "./pills"
 import { Pagination, useUrlParams } from "./Pagination"
 import { DEFAULT_SIZE, PAGE_SIZES, paged } from "~/lib/paging"
 
-// Claude Code token usage. Data comes from `nightly usage ingest` (local sqlite copy, optionally mirrored to ClickHouse); every figure is a count
+// Provider token usage. Data comes from `nightly usage ingest` (local sqlite copy, optionally mirrored to ClickHouse); every figure is a count
 // from the transcripts and every dollar figure an ESTIMATE from the editable price table. No message text is ever stored or shown.
 const input = "rounded border border-line bg-panel px-2 py-1 text-[12px] outline-none focus:border-sky-400/60"
-const btn = "rounded border border-line px-2 py-1 text-[12px] hover:bg-hover disabled:opacity-40"
+const btn = "btn"
 // Categorical slots in fixed order (dataviz reference palette, dark steps). Colour follows the entity: kinds and models keep their slot.
 const SLOT = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"]
 const KIND_LABEL: Record<string, string> = { input: "fresh input", output: "output", cache_read: "cache read", cache_5m: "cache write 5m", cache_1h: "cache write 1h" }
-const DIM_TABS: [string, string][] = [["project", "Project"], ["session", "Session"], ["agent_type", "Agent type"], ["model", "Model"], ["tool", "Tool"], ["skill", "Skill / prompt"], ["branch", "Branch"]]
+const DIM_TABS: [string, string][] = [["provider", "Provider"], ["project", "Project"], ["session", "Session"], ["agent_type", "Agent type"], ["model", "Model"], ["tool", "Tool"], ["skill", "Skill / prompt"], ["branch", "Branch"]]
 const RANGES: [string, number][] = [["24h", 1], ["7d", 7], ["30d", 30], ["90d", 90], ["all", 0]]
 
 const fmt = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(Math.round(n)))
@@ -30,19 +33,18 @@ export function Usage() {
     const ingest = api.usage.ingest.useMutation({ onSuccess: () => void utils.usage.invalidate() })
     const has = state.data?.tables && (state.data.rows.messages > 0)
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-[15px] font-semibold tracking-tight">Usage</h1>
-                <Link href="/usage/tasks" className="rounded bg-hover px-1.5 text-[11px] text-sky-300 hover:underline">Task time</Link>
-                <Link href="/usage/github" className="rounded bg-hover px-1.5 text-[11px] text-sky-300 hover:underline">GitHub API</Link>
                 <span className="rounded bg-hover px-1.5 text-[11px] text-muted">{state.data?.source === "ch" ? "ClickHouse" : state.data?.source === "sqlite" ? "local sqlite" : "no data yet"}</span>
                 {state.data?.lastIngestAt && <span className="text-[11px] text-muted">ingested {ago(state.data.lastIngestAt)}</span>}
-                <div className="ml-auto flex gap-1">
+                <div className="ml-auto flex flex-wrap gap-1">
                     {RANGES.map(([l, d]) => <button key={l} onClick={() => setDays(d)} className={`${btn} ${days === d ? "bg-hover text-sky-300" : ""}`}>{l}</button>)}
                     <button className={btn} disabled={ingest.isPending} onClick={() => ingest.mutate({ full: false })}>{ingest.isPending ? "Ingesting…" : "Ingest now"}</button>
                 </div>
             </div>
-            <p className="mt-0.5 mb-3 text-[12px] text-muted">Where Claude Code tokens go, from your local transcripts. Counts are exact; dollar figures are estimates from the price table below; tool-result sizes are estimated from text length.</p>
+            <ClientTabs tabs={USAGE_TABS.map(t=>[t.href,t.label])} label="Usage"/>
+            <p className="mb-4 text-sm text-dim">Token counts come from provider reports. Costs and tool output sizes are estimates.</p>
             {ingest.error && <div className="mb-3 rounded border border-red-400/40 p-2 text-red-300">{ingest.error.message}</div>}
             {ingest.data && <div className="mb-3 rounded border border-line p-2 text-[12px] text-muted">Ingest: {ingest.data.changed}/{ingest.data.files} files changed, {ingest.data.messages} messages{ingest.data.chError ? `; ClickHouse push failed, rows stay queued: ${ingest.data.chError}` : ""}</div>}
             {state.isLoading && <div className="p-6 text-center text-muted">Loading…</div>}
@@ -64,10 +66,10 @@ export function Usage() {
 
 function Setup({ s }: { s: RouterOutputs["usage"]["state"] }) {
     return (
-        <div className="rounded-lg border border-line bg-panel/40 p-4 text-[13px]">
-            <div className="mb-1 font-medium">No usage data yet</div>
+        <div className="glow-card p-5 text-sm">
+            <div className="mb-2 font-semibold">No usage data yet</div>
             <ol className="list-decimal space-y-1 pl-5 text-muted">
-                <li>Click <b>Ingest now</b> (or run <code>nightly usage ingest</code>). It reads Claude Code transcripts from <code>{s.settings.usageDirs || "~/.claude/projects"}</code> into the local database, so this tab works without ClickHouse.</li>
+                <li>Click <b>Ingest now</b> (or run <code>nightly usage ingest</code>). It reads transcripts from <code>{s.settings.usageDirs || "configured provider directories"}</code> into the local database, so this tab works without ClickHouse.</li>
                 <li>Optional, for large histories: <code>docker compose up -d clickhouse</code>, then set <code>usageChEnabled</code> to <code>true</code> below (url, database, user and the <i>name</i> of the password env var are settings; the password itself stays in the environment).</li>
                 <li>Optional: set <code>usageAutoIngestMinutes</code> so the scheduler ingests on its own, or POST <code>/api/usage/ingest</code> from cron.</li>
             </ol>
@@ -88,9 +90,9 @@ function Overview({ days, unit, setUnit, by, setBy }: { days: number; unit: "day
         <>
             <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
                 {(["today", "7d", "30d", "all"] as const).map((k) => (
-                    <div key={k} className="rounded-lg border border-line bg-panel/40 p-3">
+                    <div key={k} className="glow-card p-5">
                         <div className="text-[11px] uppercase tracking-wide text-muted">{k}</div>
-                        <div className="text-[20px] font-semibold tabular-nums">{fmt(d.totals[k].total)}</div>
+                        <div className="text-2xl font-semibold tabular-nums">{fmt(d.totals[k].total)}</div>
                         <div className="text-[12px] text-muted">{usd(d.totals[k].cost)} est. · {fmt(d.totals[k].messages)} msgs</div>
                     </div>
                 ))}
@@ -190,7 +192,7 @@ function Insights({ items }: { items: Ins }) {
 // ---------- breakdown tables ----------
 
 function Tables({ days, filter, setFilter }: { days: number; filter?: Record<string, string>; setFilter: (f?: Record<string, string>) => void }) {
-    const [dim, setDim] = useState("project")
+    const [dim, setDim] = useState("provider")
     const [sort, setSort] = useState<string>("total")
     const [asc, setAsc] = useState(false)
     const { sp, set } = useUrlParams()
@@ -219,7 +221,7 @@ function Tables({ days, filter, setFilter }: { days: number; filter?: Record<str
                         {rows.map((r) => (
                             <tr key={String(r.key)} className="border-t border-line hover:bg-hover">
                                 <td className="max-w-xs truncate px-2 py-1 font-mono">
-                                    {dim === "tool" ? String(r.key) : <button className="hover:text-sky-300" title="drill into this row's sessions" onClick={() => setFilter({ [dim]: String(r.key) })}>{String(r.key) || "(none)"}</button>}
+                                    {dim === "tool" ? String(r.key) : <button className="hover:text-sky-300" title="drill into this row's sessions" onClick={() => setFilter({ [dim]: String(r.key) })}>{dim==="provider" ? providerLabel(String(r.key)) : String(r.key) || "(none)"}</button>}
                                 </td>
                                 {cols.map(([k]) => <td key={k} className="px-2 py-1 text-right tabular-nums">{k === "cost" ? usd(Number(r[k])) : fmt(Number(r[k] ?? 0))}</td>)}
                                 <td className="px-2 py-1"><div className="h-2 rounded-sm bg-hover"><div className="h-2 rounded-sm" style={{ width: `${Math.min(100, Number(r.share ?? 0) * 100)}%`, background: SLOT[0] }} /></div></td>
@@ -259,7 +261,7 @@ function Config({ s }: { s: RouterOutputs["usage"]["state"] }) {
     const [k, setK] = useState("usageChEnabled")
     const [v, setV] = useState("")
     return (
-        <details className="mb-6 rounded-lg border border-line bg-panel/40 p-3 text-[12px]">
+        <details className="glow-card mb-6 p-5 text-sm">
             <summary className="cursor-pointer font-medium">Prices and settings</summary>
             <p className="mt-2 text-muted">Estimated USD per million tokens by model name (substring match, <code>*</code> is the fallback). Defaults are generic placeholders; edit them to your plan. Not a bill.</p>
             <textarea className={`${input} mt-1 h-48 w-full font-mono`} value={text} onChange={(e) => setJson(e.target.value)} spellCheck={false} />

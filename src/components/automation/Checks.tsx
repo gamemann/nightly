@@ -28,7 +28,7 @@ export function Checks() {
     const configured = new Set(list.data?.scripts.map((s) => s.script))
     const free = (avail.data ?? []).filter((a) => !configured.has(a.script))
     return (
-        <Page title="Checks" tabs={AUTOMATION_TABS} hint="Script checks run here on a schedule; item checks are done by an agent on their cadence."
+        <Page title="Checks" tabs={AUTOMATION_TABS} hint="Schedule scripts and manage recurring agent checks."
             actions={may && <button className="btn-primary btn" disabled={!free.length} onClick={() => setDraft(blank(free[0]?.script))}>New script check</button>}>
             <Err e={err} />
             {draft && (
@@ -51,7 +51,7 @@ export function Checks() {
             <h2 className="mb-1 text-[12px] font-medium text-dim">Script checks</h2>
             {list.data && list.data.scripts.length === 0 && <Empty>No scheduled script checks. {free.length} script(s) in <code>scripts/chk-*.sh</code> are available to schedule.</Empty>}
             {!!list.data?.scripts.length && (
-                <table className="mb-6 w-full text-[12px]">
+                <div className="panel-table mb-6"><table className="w-full">
                     <thead className="text-muted"><tr><TH>Name</TH><TH>Script</TH><TH>Schedule</TH><TH>Last run</TH><TH>Result</TH><TH /></tr></thead>
                     <tbody>
                         {list.data.scripts.map((s) => (
@@ -70,7 +70,7 @@ export function Checks() {
                             </tr>
                         ))}
                     </tbody>
-                </table>
+                </table></div>
             )}
             {open && (
                 <div className="mb-6 rounded-lg border border-line bg-panel/40 p-3">
@@ -87,7 +87,7 @@ export function Checks() {
             <h2 className="mb-1 text-[12px] font-medium text-dim">Item checks</h2>
             {list.data && list.data.items.length === 0 && <Empty>No check items.</Empty>}
             {!!list.data?.items.length && (
-                <table className="w-full text-[12px]">
+                <div className="panel-table"><table className="w-full">
                     <thead className="text-muted"><tr><TH>Key</TH><TH>Check</TH><TH>Cadence</TH><TH>Last run</TH><TH>State</TH><TH /></tr></thead>
                     <tbody>
                         {list.data.items.map((it) => {
@@ -104,7 +104,7 @@ export function Checks() {
                             )
                         })}
                     </tbody>
-                </table>
+                </table></div>
             )}
         </Page>
     )

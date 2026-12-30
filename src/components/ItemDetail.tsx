@@ -66,8 +66,8 @@ export function ItemDetail({ itemKey }: { itemKey: string }) {
     }
 
     return (
-        <div className="mx-auto flex max-w-6xl gap-8 px-6 py-5 max-lg:flex-col max-md:px-3">
-            <div className="min-w-0 flex-1">
+        <div className="panel-wrap panel-content flex gap-5 max-lg:flex-col">
+            <div className="glow-card min-w-0 flex-1 p-5">
                 <div className="mb-3 flex items-center gap-2 text-[12px] text-muted">
                     <button onClick={() => router.back()} className="hover:text-fg">←</button>
                     <span className="font-mono">{it.key}</span>
@@ -77,7 +77,7 @@ export function ItemDetail({ itemKey }: { itemKey: string }) {
                 <input value={title} onChange={(e) => setTitle(e.target.value)}
                     onBlur={() => title.trim() && title !== it.title && save({ title })}
                     onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                    className="w-full rounded-md bg-transparent px-1 -mx-1 text-[20px] font-semibold tracking-tight outline-none hover:bg-hover/40 focus:bg-panel-2" />
+                    className="w-full rounded-lg bg-transparent px-1 -mx-1 text-[24px] font-semibold tracking-tight outline-none hover:bg-hover/40 focus:bg-panel-2" />
                 {it.doneWhen && (
                     <div className="mt-3 rounded-md border border-emerald-400/15 bg-emerald-400/5 px-3 py-2 text-[12.5px]">
                         <span className="label mr-2 text-emerald-300/80">Done when</span>{it.doneWhen}
@@ -118,7 +118,7 @@ export function ItemDetail({ itemKey }: { itemKey: string }) {
                 <Suspense><Notes itemKey={it.key} count={it._count.notes} onAdded={invalidate} /></Suspense>
             </div>
 
-            <aside className="w-72 shrink-0 space-y-4 max-lg:w-full">
+            <aside className="w-80 shrink-0 space-y-4 max-lg:w-full">
                 <div className="space-y-3 rounded-lg border border-line bg-panel/60 p-4">
                     <Field label="Status">
                         <select className="select w-full" value={it.status} onChange={(e) => save({ status: e.target.value as (typeof STATUSES)[number] })}>

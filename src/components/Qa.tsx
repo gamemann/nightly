@@ -22,7 +22,7 @@ export function Qa() {
     const cards = api.qa.cards.useQuery({ page: q.page, size: q.size, sort: q.sort, dir: q.dir, q: q.q || undefined, f: q.f, runs: TREND }, { refetchInterval: 30_000, placeholderData: (p) => p })
     const overview = api.qa.overview.useQuery({ days: DAYS }, { refetchInterval: 30_000 })
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <h1 className="text-[15px] font-semibold tracking-tight">QA</h1>
             <p className="mt-0.5 mb-4 text-[12px] text-muted">Fuzz sweeps, visual checks, suites and the nightly frame-time budget pushed from the game machine, newest run per game and kind with the last {TREND} as a trend.</p>
             {cards.isLoading && <div className="p-6 text-center text-muted">Loading…</div>}

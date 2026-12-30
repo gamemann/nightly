@@ -4,12 +4,13 @@ import type { Viewer as Account } from './auth'
 
 // Who is looking, and what they may do with transcripts. Built from the signed-in account (src/server/auth.ts):
 // permissions come from the viewer's roles, `canSee` is own transcripts or everyone's with transcripts.viewAll.
-// osUser is the login claude runs as: the viewer's NodeUser mapping on the local node when there is one, else the
-// `transcriptsDefaultUser` setting (the human whose Claude subscription the panel uses), else the panel's own OS user.
+// osUser is the login the runner uses: the viewer's NodeUser mapping on the local node when there is one, else the
+// `transcriptsDefaultUser` setting (the configured operator), else the panel's own OS user.
 export type Viewer = {
+    all: boolean
     userId: number
     username: string
-    /** OS user on the local planet that claude runs as for this viewer. */
+    /** OS user on the local planet that the runner uses for this viewer. */
     osUser: string
     can: (perm: string) => boolean
     /** May this viewer read transcripts of `osUser`? (viewAll, or their own.) */
@@ -26,6 +27,7 @@ export async function getViewer(ctx: Ctx): Promise<Viewer> {
     const osUser = mapped?.username?.trim() || row?.value?.trim() || (await import('node:os')).userInfo().username
     const all = can(a.perms, 'transcripts.viewAll') || a.admin
     return {
+        all,
         userId: a.id, username: a.username, osUser,
         can: (p) => can(a.perms, p),
         canSee: (u) => all || u === osUser,

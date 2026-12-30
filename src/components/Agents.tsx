@@ -21,13 +21,13 @@ export function Agents() {
     const board = api.agent.board.useQuery(undefined, { refetchInterval: 4000 })
     const b = board.data
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <h1 className="text-[15px] font-semibold tracking-tight">
                 Agents<span className="ml-2 text-[12px] font-normal tabular-nums text-muted">{b ? `${b.live.length} live` : ''}</span>
             </h1>
-            <p className="mt-0.5 mb-4 text-[12px] text-muted">
-                Claude sessions working in the workspace right now: what each is on, which paths it holds, and what they tell each other.
-                Agents use <code className="font-mono">nightly agent join · heartbeat · claim · say · inbox · leave</code> (or POST <code className="font-mono">/api/agents/heartbeat</code>); a claim on a path another live agent holds is refused.
+            <p className="mt-1 mb-5 text-sm text-dim">
+                Live assignments, path claims and messages.
+
             </p>
             {board.isLoading && <div className="p-6 text-center text-muted">Loading…</div>}
             {b && (
@@ -204,7 +204,7 @@ function Feed({ b }: { b: Board }) {
                 })}
             </div>
             {log.data && <div className="border-t border-line"><Pagination p={log.data.page} ns="m" /></div>}
-            <div className="flex items-end gap-2 border-t border-line p-2">
+            <div className="flex flex-wrap items-end gap-2 border-t border-line p-3">
                 <select className="select w-36 shrink-0" value={to} onChange={(e) => setTo(e.target.value)} title="Send to">
                     <option value="">everyone</option>
                     {b.live.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}

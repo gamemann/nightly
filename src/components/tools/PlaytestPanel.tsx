@@ -25,16 +25,16 @@ export function PlaytestPanel({ project, playtestFeed = false }: { project?: str
     return (
         <div>
             <Err e={trigger.error ?? jobs.error ?? links.error} />
-            <section className="mb-5 rounded-lg border border-line bg-panel/40 p-3">
-                <h2 className="mb-2 text-[12px] font-medium text-dim">Trigger playtest</h2>
-                <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (g) trigger.mutate({ project: g, ...f }) }}>
+            <section className="glow-card mb-5 p-5">
+                <h2 className="mb-4 font-semibold">Trigger playtest</h2>
+                <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (g) trigger.mutate({ project: g, ...f }) }}>
                     {!project && (
-                        <label className="text-[11px] text-muted">Game<select className="select mt-0.5 block" value={g} onChange={(e) => setGame(e.target.value)}>{games.data?.map((x) => <option key={x.slug} value={x.slug}>{x.name || x.slug}</option>)}</select></label>
+                        <label className="label">Game<select className="select mt-0.5 block" value={g} onChange={(e) => setGame(e.target.value)}>{games.data?.map((x) => <option key={x.slug} value={x.slug}>{x.name || x.slug}</option>)}</select></label>
                     )}
-                    <label className="text-[11px] text-muted">Target<select className="select mt-0.5 block" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value as 'planet' | 'station' })}><option value="planet">Planet</option><option value="station">Station</option></select></label>
-                    <label className="text-[11px] text-muted">Map<input className="input mt-0.5 block w-36" value={f.map} placeholder="default" onChange={(e) => setF({ ...f, map: e.target.value })} /></label>
-                    <label className="text-[11px] text-muted">Bots<input className="input mt-0.5 block w-20" type="number" min={1} max={64} value={f.bots} onChange={(e) => setF({ ...f, bots: Number(e.target.value) })} /></label>
-                    <label className="text-[11px] text-muted">Seconds<input className="input mt-0.5 block w-24" type="number" min={10} max={3600} value={f.duration} onChange={(e) => setF({ ...f, duration: Number(e.target.value) })} /></label>
+                    <label className="label">Target<select className="select mt-0.5 block" value={f.target} onChange={(e) => setF({ ...f, target: e.target.value as 'planet' | 'station' })}><option value="planet">Planet</option><option value="station">Station</option></select></label>
+                    <label className="label">Map<input className="input mt-0.5 block w-36" value={f.map} placeholder="default" onChange={(e) => setF({ ...f, map: e.target.value })} /></label>
+                    <label className="label">Bots<input className="input mt-0.5 block w-20" type="number" min={1} max={64} value={f.bots} onChange={(e) => setF({ ...f, bots: Number(e.target.value) })} /></label>
+                    <label className="label">Seconds<input className="input mt-0.5 block w-24" type="number" min={10} max={3600} value={f.duration} onChange={(e) => setF({ ...f, duration: Number(e.target.value) })} /></label>
                     <button className="btn-primary btn" disabled={!may || !g || trigger.isPending} title={may ? '' : 'needs permission playtest.trigger'}>{trigger.isPending ? 'Starting...' : 'Trigger playtest'}</button>
                     {!may && jobs.data && <span className="text-[11px] text-amber-300">You lack playtest.trigger{g ? ` on ${g}` : ''}.</span>}
                 </form>
@@ -58,7 +58,7 @@ export function PlaytestPanel({ project, playtestFeed = false }: { project?: str
                 </table>
             )}
             {open !== null && job.data && (
-                <div className="mb-5 rounded-lg border border-line bg-panel/40 p-3">
+                <div className="glow-card mb-5 p-5">
                     <div className="mb-1 text-[12px] text-dim">Job #{job.data.id} <Pill v={job.data.status} /> <span className="ml-2 text-muted">{job.data.params}</span></div>
                     <pre className="max-h-80 overflow-auto rounded bg-bg p-2 font-mono text-[11px] text-dim">{job.data.log || '(no output yet)'}</pre>
                 </div>

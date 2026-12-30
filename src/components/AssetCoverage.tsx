@@ -11,16 +11,17 @@ const td = 'px-2 py-1 text-right tabular-nums'
 export function AssetCoverage({ data }: { data: Coverage }) {
     const t = data.totals
     return (
-        <div className="mx-auto max-w-6xl px-6 py-4 text-[12px] max-md:px-3">
-            <p className="text-muted">
+        <div className="panel-wrap panel-content">
+            <h2 className="mb-3">Asset coverage</h2>
+            <p className="text-sm text-dim">
                 {t.rows} assets, <b className="text-fg">{t.complete}</b> complete ({pct(t.complete, t.rows)}%), {t.orphan} orphaned{data.uncomputed ? `, ${data.uncomputed} not computed yet (run nightly assets coverage)` : ''}.
                 {' '}A gap is a dimension the asset&apos;s kind needs that is not ok: missing, stale (the link points at nothing) or placeholder (flat colour, synth-only sound, static clips).
             </p>
-            <table className="mt-3 w-full border-collapse">
+            <div className="panel-table mt-4"><table className="w-full">
                 <thead><tr className="border-b border-line"><th className="px-2 py-1 text-left font-medium text-muted">dimension</th>{STATUSES.map((s) => <th key={s} className={th}>{s}</th>)}</tr></thead>
                 <tbody>{DIMS.map((d) => <tr key={d} className="border-b border-line/50"><td className="px-2 py-1">{d}</td>{STATUSES.map((s) => <td key={s} className={`${td} ${t.dims[d][s] ? STATUS_CLS[s] : 'text-muted'}`}>{t.dims[d][s]}</td>)}</tr>)}</tbody>
-            </table>
-            <table className="mt-5 w-full border-collapse">
+            </table></div>
+            <div className="panel-table mt-5"><table className="w-full">
                 <thead><tr className="border-b border-line"><th className="px-2 py-1 text-left font-medium text-muted">pack / kind</th><th className={th}>assets</th><th className={th}>complete</th>{DIMS.map((d) => <th key={d} className={th}>{d}</th>)}<th className="px-2 py-1 text-left font-medium text-muted">needs</th></tr></thead>
                 <tbody>
                     {data.packs.map((p) => [
@@ -39,7 +40,7 @@ export function AssetCoverage({ data }: { data: Coverage }) {
                         )),
                     ])}
                 </tbody>
-            </table>
+            </table></div>
             {data.empty.length ? <p className="mt-4 text-muted">Sources with no assets: {data.empty.map((s) => `${s.name}${s.enabled ? '' : ' (off)'}${s.rootOk ? '' : ' (root missing)'}`).join(', ')}</p> : null}
         </div>
     )

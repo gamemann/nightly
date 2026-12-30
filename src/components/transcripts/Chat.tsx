@@ -90,9 +90,9 @@ export function Chat({ id }: { id: number }) {
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div className="flex items-center gap-3 border-b border-line px-4 py-2">
+            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
                 <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-medium">{c?.title || c?.description || 'Conversation'}</div>
+                    <div className="truncate text-base font-semibold">{c?.title || c?.description || 'Conversation'}</div>
                     <div className="truncate font-mono text-[11px] text-muted">{c ? `${baseName(c.cwd)} · ${c.osUser} · ${c.model || 'model unknown'} · ${c.messageCount} msgs · ${tokens(c.outTokens)} out · ${ago(c.lastAt)}` : ''}</div>
                 </div>
                 {running && <span className="animate-pulse rounded bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-300">working</span>}
@@ -112,7 +112,7 @@ export function Chat({ id }: { id: number }) {
                                 {live.thinking && <div className="mb-1 whitespace-pre-wrap border-l border-line-strong pl-3 text-[12px] italic text-muted">{live.thinking.slice(-600)}</div>}
                                 {live.text && <div className="md whitespace-pre-wrap text-[13px]">{live.text}<span className="animate-pulse">▍</span></div>}
                             </div>
-                        ) : running ? <div className="py-2 text-[12px] text-muted animate-pulse">Claude is working…</div> : null} />
+                        ) : running ? <div className="py-2 text-[12px] text-muted animate-pulse">Agent is working…</div> : null} />
                         {!entries.length && !err && !running && <div className="py-10 text-center text-muted">No messages yet.</div>}
                     </div>
                 </div>

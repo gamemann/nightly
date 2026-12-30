@@ -5,12 +5,12 @@ export const STATE_COLOR: Record<string, string> = { online: 'bg-teal-400 shadow
 
 export function Page({ title, sub, actions, children }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode }) {
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
-            <div className="flex items-start justify-between gap-3">
+        <div className="panel-wrap panel-content">
+            <div className="panel-head">
                 <h1 className="text-[15px] font-semibold tracking-tight">{title}</h1>
-                <div className="flex items-center gap-2">{actions}</div>
+                <div className="flex flex-wrap items-center gap-2">{actions}</div>
             </div>
-            {sub && <p className="mt-0.5 mb-4 text-[12px] text-muted">{sub}</p>}
+            {sub && <p className="mb-5 text-sm text-dim">{sub}</p>}
             {children}
         </div>
     )

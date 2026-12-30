@@ -46,8 +46,8 @@ export function Projects() {
                     <button className="btn" onClick={() => setAdding(adding === 'folder' ? '' : 'folder')}>New folder</button>
                     <button className="btn-primary" onClick={() => setAdding(adding === 'project' ? '' : 'project')}>New project</button>
                 </>} />
-            <div className="grid gap-5 p-6 lg:grid-cols-[14rem_1fr]">
-                <aside className="space-y-0.5 text-[13px]">
+            <div className="grid gap-5 p-6 max-md:p-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+                <aside className="glow-card self-start space-y-1 p-3 text-[13px]">
                     <button onClick={() => setParam('folder')} className={`block w-full rounded px-2 py-1 text-left ${folderId == null ? 'nav-active' : 'text-dim hover:bg-hover/60'}`}>All folders</button>
                     {flat.map(({ folder, depth }) => (
                         <button key={folder.id} onClick={() => setParam('folder', String(folder.id))} style={{ paddingLeft: 8 + depth * 14 }}
@@ -59,7 +59,7 @@ export function Projects() {
                     {adding === 'folder' && <NewFolder folders={flat.map((f) => ({ id: f.folder.id, label: f.path.join(' / ') }))} parentId={folderId} done={() => setAdding('')} />}
                     {adding === 'project' && <NewProject folders={flat.map((f) => ({ id: f.folder.id, label: f.path.join(' / ') }))} folderId={folderId} done={() => setAdding('')} />}
                     <div className="flex flex-wrap items-center gap-2">
-                        <input className="input w-56" placeholder="Search projects" value={q} onChange={(e) => setQ(e.target.value)} />
+                        <input className="input w-56 min-w-0" placeholder="Search projects" value={q} onChange={(e) => setQ(e.target.value)} />
                         <select className="select" value={type ?? ''} onChange={(e) => setParam('type', e.target.value || undefined)}>
                             <option value="">All types</option>
                             {PROJECT_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABEL[t] ?? t}</option>)}
@@ -76,16 +76,18 @@ export function Projects() {
                     </div>
                     <ErrorLine error={list.error} />
                     {list.data && !list.data.length && <p className="glow-card p-6 text-center text-[13px] text-dim">No projects match.</p>}
-                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]">
                         {shown?.map((p) => (
-                            <Link key={p.id} href={`/projects/${p.slug}`} className="glow-card flex items-center gap-3 p-3 transition hover:border-accent/50">
+                            <Link key={p.id} href={`/projects/${p.slug}`} className="glow-card grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-4 p-5 transition hover:border-accent/70">
                                 <ProjectIcon p={p} />
                                 <div className="min-w-0 flex-1">
-                                    <div className="truncate text-[13.5px] font-medium">{p.name}{p.archived && <span className="ml-1.5 text-[11px] text-muted">archived</span>}</div>
-                                    <div className="truncate text-[11.5px] text-muted">{TYPE_LABEL[p.type] ?? p.type}{p.folder ? ` · ${p.folder.name}` : ''} · {p.slug}</div>
-                                    {counts.data?.projects[p.id] && <Counts c={counts.data.projects[p.id]} />}
+                                    <div className="truncate text-[15px] font-semibold">{p.name}{p.archived && <span className="ml-1.5 text-[11px] text-muted">archived</span>}</div>
+                                    <div className="mt-1 truncate text-xs text-muted" title={p.slug}>{TYPE_LABEL[p.type] ?? p.type}{p.folder ? ` · ${p.folder.name}` : ''} · {p.slug}</div>
                                 </div>
-                                <LocBadge s={loc.data?.projects[p.slug]} />
+                                <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                                    {counts.data?.projects[p.id] && <Counts c={counts.data.projects[p.id]} />}
+                                    <LocBadge s={loc.data?.projects[p.slug]} />
+                                </div>
                             </Link>
                         ))}
                     </div>
@@ -96,7 +98,7 @@ export function Projects() {
 }
 
 export function Counts({ c }: { c: { tasks: number; open: number; assets: number; maps: number } }) {
-    return <div className="truncate text-[11.5px] text-dim">{c.tasks} tasks ({c.open} open) · {c.assets} assets · {c.maps} maps</div>
+    return <div className="flex flex-wrap gap-3 text-xs text-dim"><span>{c.tasks} tasks{c.open ? ` · ${c.open} open` : ""}</span><span>{c.assets} assets</span><span>{c.maps} maps</span></div>
 }
 
 type FolderOpt = { id: number; label: string }

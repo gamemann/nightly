@@ -21,7 +21,7 @@ export function AdminUsers() {
             <div className="space-y-4 p-6">
                 {open === 'new' && <NewUser roles={roleNames} done={() => setOpen(null)} />}
                 <ErrorLine error={q.error} />
-                <div className="glow-card p-3">
+                <div className="min-w-0">
                     <Table head={['User', 'Name', 'Roles', 'Grants', 'Last sign-in', 'Sessions', 'Status', '']}>
                         {q.data?.map((u) => (
                             <tr key={u.id} className={u.disabledAt ? 'opacity-60' : undefined}>

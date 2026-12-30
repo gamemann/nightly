@@ -45,9 +45,9 @@ export async function CrashLog() {
     const nodes = new Map((await db.node.findMany({ select: { id: true, name: true } })).map((n) => [n.id, n.name]))
     return (
         <div>
-            <PageHeader title="Crash Log" sub="Failures of the workspace itself: host OOM kills, runner runs, node and offloaded jobs. Game crashes are under Game Tools." />
+            <PageHeader title="Workspace failures" sub="Host crashes, stalled runs and failed jobs." />
             <div className="p-6">
-                <Section title="Host crashes" count={host.length} more={<span className="text-muted">Refresh: <code>nightly crash scan</code> · <Link className="text-accent hover:underline" href="/tools/crashes">Game crashes</Link></span>}>
+                <Section title="Host crashes" count={host.length} more={<span className="text-muted">Refresh: <code>nightly crash scan</code></span>}>
                     <table className="w-full text-[12px]">
                         <thead className="text-muted"><tr><th className={th}>Signature</th><th className={th}>Count</th><th className={th}>Status</th><th className={th}>First</th><th className={th}>Last</th></tr></thead>
                         <tbody>{host.map((c) => (

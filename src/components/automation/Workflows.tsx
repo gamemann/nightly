@@ -19,7 +19,7 @@ export function Workflows({ projectSlug, embedded }: { projectSlug?: string; emb
     const stale = repos.data?.repos.filter((r) => r.error) ?? []
     const mayAct = repos.data?.mayAct ?? false
     return (
-        <Page embedded={embedded} title="Workflows" tabs={embedded ? undefined : AUTOMATION_TABS} hint="CI runs from Forgejo (first) or GitHub, cached; GitHub calls go through the rate-limited wrapper (Usage, GitHub API)."
+        <Page embedded={embedded} title="CI workflows" tabs={embedded ? undefined : AUTOMATION_TABS} hint="Cached runs from Forgejo and GitHub."
             actions={<>
                 {!projectSlug && (
                     <select className="select" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Project">
@@ -36,7 +36,7 @@ export function Workflows({ projectSlug, embedded }: { projectSlug?: string; emb
             {runs.isLoading && <div className="p-6 text-center text-muted">Loading...</div>}
             {runs.data && runs.data.length === 0 && <Empty>No cached runs{project ? ` for ${project}` : ''}. Press Sync now, or run <code>nightly ci sync</code>.</Empty>}
             {runs.data && runs.data.length > 0 && (
-                <table className="w-full text-[12px]">
+                <div className="panel-table"><table className="w-full text-[13px]">
                     <thead className="text-muted"><tr><TH>Result</TH><TH>Repo</TH><TH>Workflow</TH><TH>Branch</TH><TH>Commit</TH><TH>Source</TH><TH>When</TH><TH /></tr></thead>
                     <tbody>
                         {runs.data.map((r) => (
@@ -56,7 +56,7 @@ export function Workflows({ projectSlug, embedded }: { projectSlug?: string; emb
                             </tr>
                         ))}
                     </tbody>
-                </table>
+                </table></div>
             )}
             <div className="mt-3 text-[11px] text-muted">{repos.data?.repos.length ?? 0} repos cached{repos.data?.repos.length ? `, oldest refresh ${ago(Math.min(...repos.data.repos.map((r) => r.fetchedAt)))}` : ''}.{!mayAct && ' Re-run and cancel need the automation.edit permission.'}</div>
         </Page>

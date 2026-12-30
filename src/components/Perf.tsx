@@ -28,7 +28,7 @@ export function Perf({ slug }: { slug: string[] }) {
 
 function Shell({ crumbs, children }: { crumbs: [string, string][]; children: React.ReactNode }) {
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <h1 className="text-[15px] font-semibold tracking-tight">
                 <Link href="/tools/perf" className="hover:text-sky-300">Performance</Link>
                 {crumbs.map(([t, h]) => <span key={t}> <span className="text-muted">/</span> {h ? <Link href={h} className="hover:text-sky-300">{t}</Link> : t}</span>)}
@@ -48,14 +48,14 @@ function Overview() {
     const [adding, setAdding] = useState(false)
     return (
         <>
-            <p className="mt-0.5 mb-4 text-[12px] text-muted">Benchmarks, profiler stacks, budgets and regressions per game. Runs arrive from <code>nightly perf ingest</code>, the HTTP endpoint or the nightly <code>perf run</code>.</p>
+            <p className="mt-0.5 mb-4 text-[12px] text-muted">Benchmarks, profiler stacks, budgets and regressions by game.</p>
             {games.isLoading && <div className="p-6 text-center text-muted">Loading…</div>}
             {games.error && <div className="rounded border border-red-400/40 p-3 text-red-300">{games.error.message} (run <code>nightly perf migrate</code> if the perf tables are missing)</div>}
             <ListControls ns="g" q={q.q} active={q.f} searchHint="Search game, owner, repo" sorts={[{ key: "slug", label: "slug" }, { key: "name", label: "name" }]} sort={q.sort} dir={q.dir}
                 filters={[{ key: "state", label: "State", options: [{ value: "enabled" }, { value: "disabled" }] }]} />
             <div className="grid gap-3 md:grid-cols-2">
                 {games.data?.rows.map((g) => (
-                    <Link key={g.slug} href={`/tools/perf/${g.slug}`} className="rounded-lg border border-line bg-panel/40 p-4 hover:bg-hover">
+                    <Link key={g.slug} href={`/tools/perf/${g.slug}`} className="glow-card p-5 hover:border-accent">
                         <div className="flex items-center gap-2">
                             <span className="text-[13px] font-medium">{g.name}</span>
                             <span className="font-mono text-[11px] text-muted">{g.slug}</span>

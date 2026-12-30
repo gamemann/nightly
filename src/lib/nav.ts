@@ -1,86 +1,132 @@
 import { can, type Perms } from '../../lib/permissions.mjs'
 
-// The sidebar, as data. Each link names the permission(s) it needs (all of them); the sidebar
-// hides what the viewer cannot open, and the pages check the same keys server-side (pageGuard).
-// EXTENSION POINT: a later phase adds a link here and a page under src/app; nothing else.
 export type NavLink = {
     href: string
     label: string
-    /** A one-character glyph shown before the label (and alone when the sidebar is collapsed). */
     icon: string
-    /** Every key listed must be granted. Omitted: any signed-in user. */
     perm?: string | string[]
-    /** Extra path prefixes that mark this link active. */
     also?: string[]
-    /** Tailwind class of a colored status dot instead of the glyph. */
-    dot?: string
-    /** Active only on exactly this path (not its sub pages, which have their own link). */
     exact?: boolean
-    /** item.counts key shown as a badge. */
-    count?: 'queue' | 'in_progress' | 'review' | 'blocked' | 'issues' | 'checks' | 'done'
+    count?: 'queue' | 'in_progress' | 'review' | 'blocked' | 'issues' | 'checks' | 'done' | 'live'
 }
-export type NavSection = { key: string; title?: string; href?: string; perm?: string | string[]; rule?: boolean; links: NavLink[] }
+export type NavSection = { key: string; title: string; icon: string; links: NavLink[] }
 
 export const TASK_LINKS: NavLink[] = [
-    { href: '/tasks/queue', label: 'Queue', icon: '•', dot: 'bg-sky-400', count: 'queue', perm: 'tasks.view' },
-    { href: '/tasks/in-progress', label: 'In Progress', icon: '•', dot: 'bg-amber-400', count: 'in_progress', perm: 'tasks.view' },
-    { href: '/tasks/review', label: 'Review', icon: '•', dot: 'bg-violet-400', count: 'review', perm: 'tasks.view' },
-    { href: '/tasks/blocked', label: 'Blocked', icon: '•', dot: 'bg-red-400', count: 'blocked', perm: 'tasks.view' },
-    { href: '/tasks/issues', label: 'Issues', icon: '•', dot: 'bg-rose-300', count: 'issues', perm: 'tasks.view' },
-    { href: '/tasks/done', label: 'Done', icon: '•', dot: 'bg-emerald-400', count: 'done', perm: 'tasks.view' },
-]
-
-export const ADMIN_LINKS: NavLink[] = [
-    { href: '/admin/schedules', label: 'Schedules', icon: '◷', perm: 'admin.schedules' },
-    { href: '/admin/prompts', label: 'Prompts', icon: '¶', perm: 'admin.prompts' },
-    { href: '/admin/jobs', label: 'Jobs & Scripts', icon: '▶', perm: 'admin.jobs' },
-    { href: '/admin/runs', label: 'Runs & reports', icon: '▸', perm: 'admin.runs' },
-    { href: '/admin/web', label: 'Web checks', icon: '◎', perm: 'admin.web' },
-    { href: '/admin/crashlog', label: 'Crash Log', icon: '✖', perm: 'admin.crashlog' },
-    { href: '/admin/settings', label: 'Settings', icon: '⚙', perm: 'admin.settings' },
-    { href: '/admin/users', label: 'Users', icon: '☺', perm: 'admin.users' },
-    { href: '/admin/roles', label: 'Roles', icon: '⚑', perm: 'admin.roles' },
-    { href: '/admin/nodes', label: 'Nodes', icon: '◈', perm: 'admin.nodes' },
-    { href: '/admin/communication', label: 'Communication', icon: '✉', perm: 'admin.comm' },
-    { href: '/admin/databases', label: 'Databases', icon: '⛁', perm: 'admin.databases' },
-    { href: '/admin/builds', label: 'Builds', icon: '⚒', perm: 'admin.builds' },
+    { href: '/tasks/queue', label: 'Queue', icon: 'Inbox', count: 'queue' },
+    { href: '/tasks/in-progress', label: 'In progress', icon: 'Clock', count: 'in_progress' },
+    { href: '/tasks/review', label: 'Review', icon: 'Check', count: 'review' },
+    { href: '/tasks/blocked', label: 'Blocked', icon: 'Ban', count: 'blocked' },
+    { href: '/tasks/issues', label: 'Issues', icon: 'Bug', count: 'issues' },
+    { href: '/tasks/done', label: 'Done', icon: 'Check', count: 'done' },
+    { href: '/tasks/all', label: 'All items', icon: 'List' },
 ]
 
 export const NAV: NavSection[] = [
-    { key: 'projects', title: 'Projects', href: '/projects', links: [] },
-    { key: 'tasks', title: 'Tasks', perm: 'tasks.view', links: TASK_LINKS },
     {
-        key: 'automation', title: 'Automation', perm: 'automation.view', links: [
-            { href: '/automation/orchestra', label: 'Orchestra', icon: '⑂', perm: 'admin.orchestra' },
-            { href: '/automation/workflows', label: 'Workflows', icon: '⇪', perm: 'automation.view' },
-            { href: '/automation/checks', label: 'Checks', icon: '•', dot: 'bg-teal-300', count: 'checks', perm: ['automation.view', 'tasks.view'] },
+        key: 'workspace',
+        title: 'Workspace',
+        icon: 'LayoutGrid',
+        links: [
+            { href: '/', label: 'Overview', icon: 'House', exact: true },
+            { href: '/projects', label: 'Projects', icon: 'Folder' },
+            {
+                href: '/tasks/queue',
+                label: 'Tasks',
+                icon: 'List',
+                also: ['/tasks', '/item'],
+                perm: 'tasks.view',
+                count: 'queue',
+            },
         ],
     },
     {
-        key: 'usage', title: 'Usage', perm: 'usage.view', links: [
-            { href: '/usage', label: 'Claude & transcripts', icon: 'Σ', perm: 'usage.view', exact: true },
-            { href: '/usage/tasks', label: 'Task time', icon: '⏲', perm: 'usage.view' },
-            { href: '/usage/github', label: 'GitHub API', icon: '⌥', perm: 'usage.view' },
+        key: 'agents',
+        title: 'Agents',
+        icon: 'Bot',
+        links: [
+            {
+                href: '/automation/orchestra',
+                label: 'Orchestra',
+                icon: 'Workflow',
+                perm: ['automation.view', 'admin.orchestra'],
+            },
+            { href: '/transcripts/agents', label: 'Agent board', icon: 'Users', perm: 'agents.view', count: 'live' },
+            { href: '/transcripts', label: 'Conversations', icon: 'MessagesSquare', perm: 'transcripts.view' },
+            { href: '/usage', label: 'Usage', icon: 'ChartNoAxesColumn', perm: 'usage.view' },
         ],
     },
     {
-        key: 'tools', title: 'Game Tools', rule: true, perm: 'tools.view', links: [
-            { href: '/tools/assets', label: 'Asset Manager', icon: '◆', perm: 'tools.view', also: ['/tools/rsi', '/tools/reviews', '/tools/content'] },
-            { href: '/tools/maps', label: 'Map Manager', icon: '▦', perm: 'tools.view' },
-            { href: '/tools/map-converter', label: 'Map Converter', icon: '⇄', perm: 'tools.view' },
-            { href: '/tools/perf', label: 'Performance', icon: '⏱', perm: 'tools.view' },
-            { href: '/tools/crashes', label: 'Crashes', icon: '✖', perm: 'tools.view' },
-            { href: '/tools/playtest', label: 'Playtest', icon: '☺', perm: 'tools.view' },
+        key: 'automation',
+        title: 'Automation',
+        icon: 'Clock',
+        links: [
+            { href: '/admin/schedules', label: 'Schedules', icon: 'Calendar', perm: 'admin.schedules' },
+            { href: '/admin/runs', label: 'Runs & reports', icon: 'History', perm: 'admin.runs' },
+            {
+                href: '/automation/checks',
+                label: 'Checks',
+                icon: 'ListChecks',
+                perm: 'automation.view',
+                count: 'checks',
+            },
+            { href: '/automation/workflows', label: 'CI & releases', icon: 'GitBranch', perm: 'automation.view' },
+            { href: '/admin/jobs', label: 'Jobs & scripts', icon: 'Terminal', perm: 'admin.jobs' },
+            { href: '/admin/prompts', label: 'Prompts', icon: 'FileText', perm: 'admin.prompts' },
         ],
     },
-    { key: 'account', title: 'Account', rule: true, links: [{ href: '/account/settings', label: 'Settings', icon: '⚙' }] },
-    { key: 'admin', title: 'AdminCP', rule: true, links: ADMIN_LINKS },
+    {
+        key: 'game',
+        title: 'Game tools',
+        icon: 'Gamepad2',
+        links: [
+            {
+                href: '/tools/assets',
+                label: 'Assets & QA',
+                icon: 'Box',
+                perm: 'tools.view',
+                also: ['/tools/rsi', '/tools/reviews', '/tools/content'],
+            },
+            { href: '/tools/maps', label: 'Maps', icon: 'Map', perm: 'tools.view', also: ['/tools/map-converter'] },
+            { href: '/tools/perf', label: 'Performance', icon: 'Gauge', perm: 'tools.view' },
+            { href: '/tools/playtest', label: 'Playtests', icon: 'Gamepad2', perm: 'tools.view' },
+        ],
+    },
+    {
+        key: 'operations',
+        title: 'Infrastructure',
+        icon: 'Server',
+        links: [
+            { href: '/admin/nodes', label: 'Nodes', icon: 'Server', perm: 'admin.nodes' },
+            { href: '/admin/builds', label: 'Builds', icon: 'Hammer', perm: 'admin.builds' },
+            { href: '/admin/databases', label: 'Databases', icon: 'Database', perm: 'admin.databases' },
+            { href: '/admin/communication', label: 'Connections', icon: 'Network', perm: 'admin.comm' },
+            { href: '/admin/web', label: 'Web checks', icon: 'Globe', perm: 'admin.web' },
+            {
+                href: '/tools/crashes',
+                label: 'Crashes',
+                icon: 'TriangleAlert',
+                perm: 'tools.view',
+                also: ['/admin/crashlog'],
+            },
+            { href: '/admin/crashlog', label: 'Workspace failures', icon: 'TriangleAlert', perm: 'admin.crashlog' },
+        ],
+    },
+    {
+        key: 'admin',
+        title: 'Administration',
+        icon: 'Shield',
+        links: [
+            { href: '/admin/settings', label: 'Workspace settings', icon: 'Settings', perm: 'admin.settings' },
+            { href: '/admin/users', label: 'Users', icon: 'Users', perm: 'admin.users' },
+            { href: '/admin/roles', label: 'Roles & permissions', icon: 'Shield', perm: 'admin.roles' },
+        ],
+    },
 ]
 
-/** The Asset Manager's sub pages (tabs across its top). */
 export const ASSET_TABS = [
     ['/tools/assets', 'Assets'],
-    ['/tools/rsi', 'RSI findings'],
+    ['/tools/rsi/overview', 'RSI overview'],
+    ['/tools/rsi', 'Findings'],
     ['/tools/reviews', 'Reviews & QA'],
     ['/tools/content', 'Content'],
 ] as const
@@ -88,12 +134,15 @@ export const ASSET_TABS = [
 export const allowed = (perms: Perms | null | undefined, perm?: string | string[]) =>
     !perm || (Array.isArray(perm) ? perm : [perm]).every((k) => can(perms, k))
 
-/** The sections and links this viewer may see; empty sections drop out. */
 export function visibleNav(perms: Perms) {
-    return NAV.filter((s) => allowed(perms, s.perm))
-        .map((s) => ({ ...s, links: s.links.filter((l) => allowed(perms, l.perm)) }))
-        .filter((s) => s.links.length || s.href)
+    return NAV.map((section) => ({
+        ...section,
+        links: section.links.filter(
+            (link) => allowed(perms, link.perm) && !(link.href === '/admin/crashlog' && allowed(perms, 'tools.view')),
+        ),
+    })).filter((section) => section.links.length)
 }
 
-export const isActive = (path: string, l: Pick<NavLink, 'href' | 'also' | 'exact'>) =>
-    [l.href, ...(l.also ?? [])].some((h) => path === h || (!l.exact && path.startsWith(`${h}/`)))
+export const isActive = (path: string, link: Pick<NavLink, 'href' | 'also' | 'exact'>) =>
+    [link.href, ...(link.also ?? [])].some((h) => path === h || (!link.exact && path.startsWith(h + '/'))) &&
+    !(link.href === '/transcripts' && path.startsWith('/transcripts/agents'))

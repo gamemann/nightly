@@ -5,8 +5,8 @@ import styles from './studio.module.css'
 
 const agent = {
     name: 'lead',
-    runtime: 'claude-code',
-    model: 'sonnet',
+    runtime: '',
+    model: '',
     requires: [] as string[],
     skills: [] as string[],
     tools: [] as string[],
@@ -210,6 +210,11 @@ export default function Studio() {
         }
     }, [])
     async function act(op: string, run?: number, name?: string) {
+        if (!run && p.agents.some((a) => !a.runtime || !a.model)) {
+            navigate('Agents & skills')
+            fail('Choose a runtime and model for each agent.')
+            return
+        }
         lock(true)
         fail('')
         say('')
@@ -237,6 +242,7 @@ export default function Studio() {
     }
     const available = data.workers.filter((w) => Date.now() - Date.parse(w.seen) < 90000)
 
+    const profiles = [...new Set(available.flatMap((w) => w.runtimes))]
     const active = data.runs.filter((r) => r.status === 'active')
     const current = data.runs.find((r) => r.id === runId) ?? data.runs[0]
     function nextName(prefix: string, entries: { name: string }[]) {
@@ -365,7 +371,7 @@ export default function Studio() {
                                     <button key={i} onClick={() => navigate('Agents & skills')}>
                                         <i data-runtime={a.runtime} />
                                         {a.name}
-                                        <span>{a.model}</span>
+                                        <span>{a.model || 'Choose model'}</span>
                                     </button>
                                 ))}
                                 <button onClick={() => navigate('Agents & skills')}>+ Agent</button>
@@ -482,6 +488,11 @@ export default function Studio() {
                             )
                         })}
 
+                        {p.agents.some((a) => !a.runtime || !a.model) && (
+                            <button className={styles.primary} onClick={() => navigate('Agents & skills')}>
+                                Choose runtime and model
+                            </button>
+                        )}
                         <div className={styles.hint}>
                             Generate plan opens a draft for review. Plan and execute starts the proposed steps
                             automatically.
@@ -544,10 +555,20 @@ export default function Studio() {
                                             })
                                         }
                                     />
-                                    <Field label="Runtime" value={a.runtime} set={(runtime) => update({ runtime })} />
+                                    <Field
+                                        label="Runtime"
+                                        value={a.runtime}
+                                        set={(runtime) => update({ runtime, model: '' })}
+                                    />
                                     <Field label="Model" value={a.model} set={(model) => update({ model })} />
                                 </div>
                                 <div className={row}>
+                                    {!a.runtime &&
+                                        profiles.map((runtime) => (
+                                            <button key={runtime} onClick={() => update({ runtime, model: '' })}>
+                                                {runtime}
+                                            </button>
+                                        ))}
                                     {[...new Set(available.flatMap((w) => w.models?.[a.runtime] ?? []))].map(
                                         (model) => (
                                             <button key={model} onClick={() => update({ model })}>
@@ -627,7 +648,7 @@ export default function Studio() {
                     </div>
 
                     <p className={styles.hint}>
-                        Managed tools work with API profiles, Claude Code and Codex. CLI permissions also apply.
+                        Managed tools depend on the selected runtime. CLI permissions also apply.
                     </p>
                 </div>
             )}

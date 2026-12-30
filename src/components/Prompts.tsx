@@ -16,7 +16,7 @@ export function Prompts(props: { name?: string; kind?: 'prompt' | 'script' }) { 
 
 function PromptsInner({ name, kind = 'prompt' }: { name?: string; kind?: 'prompt' | 'script' }) {
     const base = kind === 'script' ? '/admin/jobs' : '/admin/prompts'
-    const noun = kind === 'script' ? 'Jobs / Scripts' : 'Prompts'
+    const noun = kind === 'script' ? 'Jobs & scripts' : 'Prompts'
     const router = useRouter()
     const utils = api.useUtils()
     const { sp } = useUrlParams('l')
@@ -35,9 +35,9 @@ function PromptsInner({ name, kind = 'prompt' }: { name?: string; kind?: 'prompt
         if (n) create.mutate({ name: n, kind, body: kind === 'script' ? '#!/usr/bin/env bash\n' : `# ${n.replace(/\.md$/, '')}\n\n` })
     }
     return (
-        <div className="mx-auto flex max-w-7xl gap-5 px-6 py-5 max-lg:flex-col max-md:px-3">
-            <aside className="w-56 shrink-0 max-lg:w-full">
-                <div className="mb-2 flex items-center justify-between">
+        <div className="panel-wrap panel-content flex gap-5 max-lg:flex-col">
+            <aside className="glow-card w-80 shrink-0 self-start p-5 max-lg:w-full">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h1 className="text-[15px] font-semibold tracking-tight">{noun}</h1>
                     <button className="btn" onClick={add} disabled={create.isPending}>+ New</button>
                 </div>
@@ -46,10 +46,10 @@ function PromptsInner({ name, kind = 'prompt' }: { name?: string; kind?: 'prompt
                     : 'What the agent runs are told. Agents read them with'} {kind === 'prompt' && <code className="font-mono">nightly prompt show</code>}</p>
                 {create.error && <p className="mb-2 text-[12px] text-red-300">{create.error.message}</p>}
                 <ListControls ns="l" q={lq.q} searchHint="Search name or text" sort={lq.sort} dir={lq.dir} sorts={[{ key: 'name', label: 'name' }, { key: 'updatedAt', label: 'last saved' }]} />
-                <nav className="mb-1 flex flex-col gap-0.5">
+                <nav className="mb-1 flex flex-col gap-1">
                     {rows.map((p) => (
                         <Link key={p.id} href={`${base}/${encodeURIComponent(p.name)}${keepQs}`}
-                            className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${p.name === name ? 'bg-hover text-fg' : 'text-dim hover:bg-hover/60 hover:text-fg'}`}>
+                            className={`flex items-center gap-2 rounded-lg px-3 py-2 ${p.name === name ? 'bg-hover text-fg' : 'text-dim hover:bg-hover/60 hover:text-fg'}`}>
                             <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{p.name}</span>
                             {p.codeLike && <span className="rounded bg-violet-400/15 px-1 text-[10px] text-violet-300" title="Starts with #!: this is a script">script</span>}
                             {p.usedBy.length > 0 && <span className="rounded bg-accent/15 px-1 text-[10px] text-accent" title={`Schedule: ${p.usedBy.join(', ')}`}>◷</span>}
@@ -58,7 +58,7 @@ function PromptsInner({ name, kind = 'prompt' }: { name?: string; kind?: 'prompt
                 </nav>
                 {list.data && <Pagination p={list.data} ns="l" />}
             </aside>
-            <main className="min-w-0 flex-1">
+            <main className="glow-card min-w-0 flex-1 p-5">
                 {name ? <PromptEditor key={name} name={name} base={base} /> : rows.length === 0 && <div className="rounded-lg border border-line p-10 text-center text-muted">Nothing here yet.</div>}
             </main>
         </div>

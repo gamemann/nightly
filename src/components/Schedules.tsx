@@ -39,8 +39,8 @@ export function Schedules() {
     const create = api.schedule.create.useMutation({ onSuccess: () => utils.schedule.list.invalidate() })
     const doRun = settings.data?.doRun === 'true'
     return (
-        <div className="mx-auto max-w-4xl px-6 py-5 max-md:px-3">
-            <div className="mb-3 flex items-end justify-between gap-4">
+        <div className="panel-wrap panel-content">
+            <div className="panel-head">
                 <div>
                     <h1 className="text-[15px] font-semibold tracking-tight">Schedules</h1>
                     <p className="mt-0.5 text-[12px] text-muted">
@@ -51,10 +51,10 @@ export function Schedules() {
                     onClick={() => create.mutate({ name: 'New schedule', cron: '0 13 * * *', enabled: false })}>+ New schedule</button>
             </div>
 
-            <div className="mb-4 flex items-center justify-between gap-6 rounded-lg border border-line bg-panel/60 px-4 py-3">
+            <div className="glow-card mb-5 flex items-center justify-between gap-6 p-5">
                 <div>
                     <div className="font-medium">{doRun ? 'Schedules are live' : 'All schedules paused'}</div>
-                    <p className="mt-0.5 text-[12px] text-muted">The master switch (Settings → Nightly run). Paused, a due schedule is skipped quietly; Run now still works.</p>
+                    <p className="mt-0.5 text-[12px] text-muted">Paused schedules skip automatic starts. You can still run them manually.</p>
                 </div>
                 <button role="switch" aria-checked={doRun} disabled={!settings.data || setSetting.isPending}
                     onClick={() => setSetting.mutate({ key: 'doRun', value: doRun ? 'false' : 'true' })}
@@ -78,7 +78,7 @@ export function Schedules() {
 
             {!!fires.data?.length || !!list.data?.rows.length ? <ScheduleCharts schedules={list.data?.rows ?? []} live={fires.data ?? []} /> : null}
 
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-4 flex flex-wrap items-center gap-3">
                 <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search schedules" aria-label="Search schedules" className="input w-56" />
                 <select value={q.f.enabled ?? ''} onChange={(e) => set({ enabled: e.target.value })} aria-label="Filter by state" className="input">
                     <option value="">All</option><option value="on">Enabled</option><option value="off">Disabled</option>

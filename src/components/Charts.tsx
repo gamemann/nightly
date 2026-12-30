@@ -8,7 +8,7 @@ import { COLOR } from "../../lib/charts.mjs"
 /** Card with a title, a one-line subtitle saying what and over what, optional legend, and an empty state. */
 export function Panel({ title, subtitle, legend, empty, children, right }: { title: string; subtitle?: string; legend?: ReactNode; empty?: string | false; children?: ReactNode; right?: ReactNode }) {
     return (
-        <figure className="rounded-lg border border-line bg-panel/40 p-3">
+        <figure className="glow-card p-5">
             <figcaption className="mb-2 flex items-start justify-between gap-3">
                 <span>
                     <span className="block text-[13px] text-fg">{title}</span>
@@ -45,7 +45,7 @@ export function StatTile({ label, value, note, href }: { label: string; value: R
             {note && <span className="block text-[11px] text-muted">{note}</span>}
         </>
     )
-    const cls = "rounded-lg border border-line bg-panel/40 px-3 py-2"
+    const cls = "stat-tile glow-card"
     return href ? <a href={href} className={`${cls} hover:bg-hover/50`}>{body}</a> : <div className={cls}>{body}</div>
 }
 

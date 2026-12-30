@@ -24,7 +24,7 @@ export function Screenshots() {
     const d = list.data
     const pages = d ? Math.max(1, Math.ceil(d.total / PAGE)) : 1
     return (
-        <div className="mx-auto max-w-6xl px-6 py-5 max-md:px-3">
+        <div className="panel-wrap panel-content">
             <h1 className="text-[15px] font-semibold tracking-tight">
                 Screenshots<span className="ml-2 text-[12px] font-normal tabular-nums text-muted">{d ? d.total : ''}</span>
             </h1>

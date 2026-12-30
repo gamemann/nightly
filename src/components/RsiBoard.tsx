@@ -1,7 +1,6 @@
 "use client"
 import Link from "next/link"
 import { BarList, Donut } from "./PerfChart"
-import { OverviewStats } from "./OverviewStats"
 import { FindingsTable } from "./FindingsTable"
 import { DataTable, type Column } from "./DataTable"
 import type { PageQuery } from "~/lib/paging"
@@ -26,7 +25,7 @@ function Delta({ f }: { f: Finding }) {
 
 function DomainCard({ d }: { d: DomainStat }) {
     return (
-        <a href={`/?domain=${d.domain}#findings`} className="glow-card p-3 hover:bg-hover/40">
+        <a href={`/tools/rsi/overview?domain=${d.domain}#findings`} className="glow-card p-3 hover:bg-hover/40">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-dim">{d.domain}</div>
             <div className="mt-1.5 flex items-baseline gap-3 text-[12px]">
                 <span><b className="text-[18px] text-red-300">{d.open}</b> found</span>
@@ -62,18 +61,17 @@ const BLOCKER_COLS: Column<Finding>[] = [
     { key: "next", label: "Next action", render: (x) => x.nextAction },
 ]
 
-export function RsiBoard({ b, q, bq, wq, cq, runsLink = false }: { b: Board; q: PageQuery; bq: PageQuery; wq: PageQuery; cq: PageQuery; runsLink?: boolean }) {
+export function RsiBoard({ b, q, bq, wq, cq }: { b: Board; q: PageQuery; bq: PageQuery; wq: PageQuery; cq: PageQuery }) {
     return (
-        <div className="mx-auto max-w-6xl px-6 py-6">
-            <OverviewStats runsLink={runsLink} />
+        <div className="panel-wrap panel-content">
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
                 <div>
-                    <h1 className="glow-text text-[18px] font-semibold tracking-tight">RSI board</h1>
-                    <p className="text-[12px] text-dim">Detect, fix, remeasure. Findings come from the scheduled audit; last refresh <span suppressHydrationWarning>{b.lastRefresh ? new Date(b.lastRefresh).toLocaleString("en-GB") : "never"}</span>.</p>
+                    <h1 className="glow-text text-[18px] font-semibold tracking-tight">RSI overview</h1>
+                    <p className="text-[12px] text-dim">Last audit <span suppressHydrationWarning>{b.lastRefresh ? new Date(b.lastRefresh).toLocaleString("en-GB") : "never"}</span>.</p>
                 </div>
                 <div className="flex items-center gap-1 text-[12px]" title="Texture findings are judged against this video-settings tier">
                     <span className="mr-1 text-dim">Texture tier</span>
-                    {TIERS.map((t) => <Link key={t} href={`/?tier=${t}`} className={`rounded px-2 py-0.5 ${b.tier === t ? "bg-hover text-fg" : "text-dim hover:bg-hover/60"}`}>{t}</Link>)}
+                    {TIERS.map((t) => <Link key={t} href={`/tools/rsi/overview?tier=${t}`} className={`rounded px-2 py-0.5 ${b.tier === t ? "bg-hover text-fg" : "text-dim hover:bg-hover/60"}`}>{t}</Link>)}
                 </div>
             </div>
             {b.domains.some((d) => d.total > 0) && (
@@ -82,23 +80,23 @@ export function RsiBoard({ b, q, bq, wq, cq, runsLink = false }: { b: Board; q: 
                     <div><div className="mb-2 text-[13px]">Open findings by domain</div><BarList rows={b.domains.map((d) => ({ key: d.domain, label: d.domain, value: d.open, color: "#d55e00" }))} /></div>
                 </div>
             )}
-            <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{b.domains.map((d) => <DomainCard key={d.domain} d={d} />)}</div>
-            <section className="mb-6">
+            <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{b.domains.map((d) => <DomainCard key={d.domain} d={d} />)}</div>
+            <section className="glow-card mb-5 p-5">
                 <h2 className="mb-1 text-[13px] font-semibold">Open findings by cause <span className="font-normal text-dim">one row per domain, flag and pack; the asset count opens the individual findings</span></h2>
                 <DataTable ns="c" cols={CAUSE_COLS} data={b.causes} rowKey={(c) => `${c.domain}|${c.code}|${c.pack}`} sort={cq.sort} dir={cq.dir} q={cq.q} searchHint="Search cause or asset"
                     empty={`No open findings${b.lastRefresh ? "." : ": the first scheduled audit refresh has not run yet (nightly rsi refresh)."}`} />
             </section>
-            <section className="mb-6">
+            <section className="glow-card mb-5 p-5">
                 <h2 className="mb-2 text-[13px] font-semibold">Worst-scoring assets first</h2>
                 <DataTable ns="w" cols={WORST_COLS} data={b.worst} rowKey={(w) => w.subject} sort={wq.sort} dir={wq.dir} q={wq.q} searchHint="Search asset"
                     empty={`No open asset findings${b.lastRefresh ? "." : ": the first scheduled audit refresh has not run yet (nightly rsi refresh)."}`} />
             </section>
-            <section className="mb-6">
+            <section className="glow-card mb-5 p-5">
                 <h2 className="mb-1 text-[13px] font-semibold">Blockers <span className="font-normal text-dim">stale, duplicate and blocked items, each with its next action</span></h2>
                 <DataTable ns="b" cols={BLOCKER_COLS} data={b.blockers} rowKey={(x) => x.id} sort={bq.sort} dir={bq.dir} q={bq.q} active={bq.f} searchHint="Search blockers" empty="No blockers detected."
                     filters={[{ key: "code", label: "Code", options: b.blockerCodes.map((value) => ({ value })) }, { key: "severity", label: "Severity", options: [{ value: "error" }, { value: "warn" }, { value: "info" }] }]} />
             </section>
-            <section id="findings" className="mb-6">
+            <section id="findings" className="glow-card mb-5 p-5">
                 <h2 className="mb-2 text-[13px] font-semibold">All findings <span className="font-normal text-dim">(search, filter and sort; the database does the work)</span></h2>
                 <FindingsTable data={b.findings} q={q} />
             </section>
