@@ -41,6 +41,10 @@ Add `--once` to check for and execute at most one assignment. Each process takes
 
 For a trusted remote worker, set the top-level `coordinator` array to `["ssh","-T","-o","BatchMode=yes","nightly-coordinator"]`. Configure that SSH alias with a dedicated key restricted on the coordinator to a forced command such as `cd /srv/nightly && NIGHTLY_DB=/data/nightly.db /usr/bin/node bin/orchestra.mjs worker`. Use SSH key restrictions to disable forwarding and PTY. Workers can claim any matching job based on self-reported capabilities. Only enroll fully trusted machines. Job results travel over stdin/stdout. Files stay on each worker.
 
+For the bundled workspace MCP server, use `{"command":["node","/path/to/nightly/lib/orchestra-workspace.mjs"],"method":"files","description":"List workspace files"}`. Its working directory is the worker workspace.
+
+For Gemini CLI, authenticate the worker account before registering the profile. API keys can be provided by the worker service environment. The worker skips API profiles with a missing key variable. Restart the worker after changing profiles or environment variables.
+
 ## Plan and run
 
 1. Name the workflow and enter a goal. An optional item key includes its title and body in prompts. Completed workflows append a status note without moving the item.
