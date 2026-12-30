@@ -51,6 +51,7 @@ export const NAV: NavSection[] = [
     { key: 'tasks', title: 'Tasks', perm: 'tasks.view', links: TASK_LINKS },
     {
         key: 'automation', title: 'Automation', perm: 'automation.view', links: [
+            { href: '/automation/orchestra', label: 'Orchestra', icon: '⑂', perm: 'admin.orchestra' },
             { href: '/automation/workflows', label: 'Workflows', icon: '⇪', perm: 'automation.view' },
             { href: '/automation/checks', label: 'Checks', icon: '•', dot: 'bg-teal-300', count: 'checks', perm: ['automation.view', 'tasks.view'] },
         ],

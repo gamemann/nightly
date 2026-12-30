@@ -1064,3 +1064,7 @@ CREATE UNIQUE INDEX "ProjectPack_projectId_pack_key" ON "ProjectPack"("projectId
 -- CreateIndex
 CREATE INDEX "LocStat_projectId_scannedAt_idx" ON "LocStat"("projectId", "scannedAt");
 
+
+CREATE TABLE "OrchestraRun" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "state" TEXT NOT NULL);
+CREATE TABLE "OrchestraTemplate" ("name" TEXT NOT NULL PRIMARY KEY, "state" TEXT NOT NULL);
+CREATE TABLE "OrchestraWorker" ("name" TEXT NOT NULL PRIMARY KEY, "state" TEXT NOT NULL);
