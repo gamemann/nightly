@@ -65,6 +65,8 @@ model Run {
   minutes    Float?
   costUsd    Float?
   trigger    String    @default("cron")
+  provider   String    @default("claude-code")
+  model      String    @default("")
   pid        Int?
   scheduleId Int?
   schedule   Schedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
@@ -86,6 +88,8 @@ model Schedule {
   prompt       String    @default("nightly.md")
   instructions String    @default("")
   maxTurns     Int       @default(400)
+  provider     String    @default("claude-code")
+  model        String    @default("")
   allowOverlap Boolean   @default(false)
   lastFiredAt  DateTime?
   createdAt    DateTime  @default(now())
@@ -872,6 +876,7 @@ model Transcript {
   projectSlug      String?
   gitBranch        String  @default("")
   model            String  @default("")
+  provider         String  @default("claude-code")
   filePath         String  @unique
   offset           Int     @default(0)
   size             Int     @default(0)
@@ -912,6 +917,7 @@ model TranscriptMessage {
   byteStart    Int
   byteLen      Int
   model        String @default("")
+  provider     String @default("claude-code")
   sidechain    Int    @default(0)
   meta         Int    @default(0)
   inTok        Int    @default(0)
@@ -937,6 +943,7 @@ model TranscriptRun {
   pid            Int     @default(0)
   status         String  @default("starting")
   model          String  @default("")
+  provider       String  @default("claude-code")
   effort         String  @default("")
   permissionMode String  @default("default")
   cwd            String  @default("")
@@ -998,4 +1005,19 @@ model LocStat {
   project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, scannedAt])
+}
+
+model OrchestraRun {
+  id    Int    @id @default(autoincrement())
+  state String
+}
+
+model OrchestraTemplate {
+  name  String @id
+  state String
+}
+
+model OrchestraWorker {
+  name  String @id
+  state String
 }
