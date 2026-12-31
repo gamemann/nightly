@@ -121,6 +121,9 @@ assets originals [pack..] [--check]           maps with their original (source B
 assets originals-ingest <plan|->              attach the originals scripts/map-originals.sh built to their maps
 assets scan [name...]                         list every asset of the enabled sources by scanning their directories (never overwrites audited rows)
 assets coverage [pack...] [--reclassify] [--json]   (--reclassify first applies the sources' kindRules to existing rows) recompute and show, per pack and kind, which of model/texture/sound/anim/icon/licence is ok, placeholder, stale or missing
+assets rate <ref> <1-100> [--note TEXT]       the owner's score for one asset (kept as history)
+assets ratings [ref]                          one asset's rating history, or every rated asset, worst first
+assets captures [list|plan <game>|attach]     in-game view model captures: counts per pack, weapons to (re)capture, attach the capture folders
 assets ingest <audit.json|-> [--require-token|--token-only]   load rsi_asset_audit.py output (schema rsi-assets/2); token = NIGHTLY_PERF_TOKEN
 assets list [--pack P] [--kind K] [--game G] [--flag CODE] [--min-score N] [--max-score N] [--verdict good|wrong|unverified] [--q TEXT] [--json]
 assets verdict ID|pack/asset --file verdict.json | --state good|wrong|clear [--note T]   (or --file alone: the file names its asset/assets/map/maps [+pack])  record a visual-judge verdict (wrong: score 0; none: unverified)

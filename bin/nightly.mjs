@@ -131,6 +131,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   assets kind list|set <key> [--label L] [--sort N] [--match REGEX] [--budget JSON]|rm <key>   asset kinds and their audit budgets
   assets config [--all]                         (--all keeps sources whose root is missing on this host) print the rsi-config/1 JSON (sources, kinds, tiers) the audit tool reads
   assets rate <ref> <1-100> [--note TEXT]        a person's rating of an asset (history kept; newest per user counts)
+  assets captures [list|plan <game>|attach]     in-game view model captures: counts per pack, weapons to (re)capture, attach the capture folders
   assets ratings [ref]                          one asset's rating history, or every rated asset, worst first
   assets scan-ingest <file|->                   store the map entries scripts/assets-scan-export.mjs scanned on the audit host (job rsi-audit.sh)
   assets originals [pack..] [--check]           maps with their original (source BSP), and the materials and models each still misses (--check: exit 1 on a gap)
@@ -808,7 +809,7 @@ function cmdRsi(forced) {
 }
 
 function cmdAssets() {
-    const sub = pos.shift() ?? die('assets migrate|source|kind|config|scan|scan-ingest|originals|originals-ingest|coverage|rate|ratings|ingest|list|show|history|summary|thumbs')
+    const sub = pos.shift() ?? die('assets migrate|source|kind|config|scan|scan-ingest|originals|originals-ingest|coverage|rate|ratings|captures|ingest|list|show|history|summary|thumbs')
     if (sub === 'migrate') { const bak = AS.migrate(db, { backup: true, dbPath: S.DB_PATH }); return out({ ok: true, backup: bak }, () => `assets table ready${bak ? `; database backed up to ${bak}` : ''}`) }
     if (sub === 'refresh') return cmdRsi('refresh')
     if (sub === 'source' || sub === 'sources') return ASC.sourceCmd(db, pos, opt, out, die)
@@ -831,6 +832,7 @@ function cmdAssets() {
     if (sub === 'coverage') return ASC.coverageCmd(db, pos, opt, out)
     if (sub === 'rate') return ASC.rateCmd(db, pos, opt, out, die)
     if (sub === 'ratings') return ASC.ratingsCmd(db, pos, opt, out, die)
+    if (sub === 'captures') return ASC.capturesCmd(db, pos, opt, out, die)
     if (sub === 'ingest') {
         const file = pos[0] ?? die('assets ingest <audit.json|->')
         const text = readText(file)

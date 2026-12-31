@@ -1,4 +1,5 @@
 "use client"
+import { AssetCapture, type Captures } from "./AssetCapture"
 import { JudgeBadge } from "./JudgeBadge"
 import { AssetRating, RatingBadge, newest, type Rating } from "./AssetRating"
 import Link from "next/link"
@@ -119,14 +120,17 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
     const texN = (x.textures ?? []).length
     const hasOrig = !!x.map?.original && !x.map.original.error
     const [view, setView] = useState<"converted" | "original">("converted")
-    const [mode, setMode] = useState<"model" | "viewmodel" | "thirdperson">("model")
-    const vm = mode !== "model"
+    const captures = !x.map ? (x as { captures?: Captures }).captures : undefined
+    // the in-game capture is the view model when there is one; the three.js ones are secondary
+    const [mode, setMode] = useState<"capture" | "model" | "viewmodel" | "thirdperson">(captures ? "capture" : "model")
     const baked = (x.animations ?? []).some((a) => a.flags?.includes("baked"))
+    const vm = mode === "viewmodel" || mode === "thirdperson"
+    const modes = [...(captures ? [["capture", "View model"] as const] : []), ...(d.hasModel ? [["model", "Model"] as const] : []), ...(d.hasModel && baked ? [["viewmodel", captures ? "3D view model" : "View model"] as const, ["thirdperson", "Third-person"] as const] : [])]
     // the Model viewer reports the GLB's clips; a click on an Animations row asks it to play that clip (matched by name)
     const [anim, setAnim] = useState<AnimState | null>(null)
     const [clipReq, setClipReq] = useState<ClipRequest | null>(null)
     const viewerBox = useRef<HTMLDivElement>(null)
-    const viewerAnim = d.hasModel && !x.map && !vm   // rows play only in the plain Model viewer, never the baked viewmodel / third-person ones
+    const viewerAnim = d.hasModel && !x.map && mode === "model"   // rows play only in the plain Model viewer, never the baked viewmodel / third-person ones
     const playRow = (name: string) => {
         setClipReq((r) => ({ clip: name, n: (r?.n ?? 0) + 1 }))
         const b = viewerBox.current?.getBoundingClientRect()
@@ -157,12 +161,12 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
             )}
             {x.map && view === "original" ? <OriginalPane d={d} /> : <>
             <Section id="model" title="Model">
-                {d.hasModel && baked && !x.map && (
+                {modes.length > 1 && !x.map && (
                     <div className="mb-2 flex gap-1 text-[12px]">
-                        {(["model", "viewmodel", "thirdperson"] as const).map((v) => <button key={v} onClick={() => setMode(v)} data-testid={`mode-${v}`} className={`rounded border px-2 py-0.5 ${mode === v ? "border-sky-300 text-sky-300" : "border-line text-muted"}`}>{v === "model" ? "Model" : v === "viewmodel" ? "View model" : "Third-person"}</button>)}
+                        {modes.map(([v, label]) => <button key={v} onClick={() => setMode(v)} data-testid={`mode-${v}`} className={`rounded border px-2 py-0.5 ${mode === v ? "border-sky-300 text-sky-300" : "border-line text-muted"}`}>{label}</button>)}
                     </div>
                 )}
-                {d.hasModel && baked && vm && !x.map ? (mode === "thirdperson" ? <AssetThirdPerson glbUrl={fileUrl(d.id, "glb", 0)} animUrl={fileUrl(d.id, "anim", 0)} mounted={mounted} sight={sight} /> : <AssetViewModel glbUrl={fileUrl(d.id, "glb", 0)} animUrl={fileUrl(d.id, "anim", 0)} mounted={mounted} sight={sight} />) : d.hasModel ? (x.map ? <MapModel d={d} x={x} /> : <div ref={viewerBox}><AssetViewer url={fileUrl(d.id, "glb", 0)} mounted={mounted} sight={sight} playClip={clipReq} onAnim={setAnim} bbox={x.model?.bbox} textures={(x.textures ?? []).map((t, i) => ({ name: t.name, url: fileUrl(d.id, "tex", i) }))} /></div>) : <div className="rounded-lg border border-line p-6 text-center text-[12px] text-muted">No model file for this asset.</div>}
+                {mode === "capture" && captures ? <AssetCapture captures={captures} urls={captures.clips.map((_, i) => fileUrl(d.id, "video", i))} /> : d.hasModel && baked && vm && !x.map ? (mode === "thirdperson" ? <AssetThirdPerson glbUrl={fileUrl(d.id, "glb", 0)} animUrl={fileUrl(d.id, "anim", 0)} mounted={mounted} sight={sight} /> : <AssetViewModel glbUrl={fileUrl(d.id, "glb", 0)} animUrl={fileUrl(d.id, "anim", 0)} mounted={mounted} sight={sight} />) : d.hasModel ? (x.map ? <MapModel d={d} x={x} /> : <div ref={viewerBox}><AssetViewer url={fileUrl(d.id, "glb", 0)} mounted={mounted} sight={sight} playClip={clipReq} onAnim={setAnim} bbox={x.model?.bbox} textures={(x.textures ?? []).map((t, i) => ({ name: t.name, url: fileUrl(d.id, "tex", i) }))} /></div>) : <div className="rounded-lg border border-line p-6 text-center text-[12px] text-muted">No model file for this asset.</div>}
                 {d.hasModel && !x.map && d.attachments.length > 0 && <AttachPicker links={d.attachments} picked={picked} setPicked={setPicked} />}
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                     <Stat k="triangles" v={(x.model?.tris ?? 0).toLocaleString("en-GB")} /><Stat k="vertices" v={(x.model?.verts ?? 0).toLocaleString("en-GB")} /><Stat k="materials" v={x.model?.materials ?? 0} /><Stat k="meshes" v={x.model?.meshes ?? 0} />

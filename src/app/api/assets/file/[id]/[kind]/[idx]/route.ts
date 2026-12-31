@@ -5,13 +5,13 @@ import { db } from "~/server/db"
 import { resolveFile, setExtraRoots } from "../../../../../../../../lib/assets-files.mjs"
 
 export const dynamic = "force-dynamic"
-const TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".ogg": "audio/ogg", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".json": "application/json" }
+const TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".ogg": "audio/ogg", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".json": "application/json", ".mp4": "video/mp4" }
 
-// /api/assets/file/<weapon id>/<glb|orig|tex|snd>/<index>: the weapon's model, a texture or a sound. Only files under the configured roots
+// /api/assets/file/<weapon id>/<glb|orig|anim|tex|snd|video>/<index>: the weapon's model, a texture or a sound. Only files under the configured roots
 // (a registered source root, NIGHTLY_ASSET_ROOTS, or the audit dir) are served; the path comes from the stored audit row, never the URL.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; kind: string; idx: string }> }) {
     const { id, kind, idx } = await params
-    if (!/^\d+$/.test(id) || !["glb", "orig", "tex", "snd", "anim"].includes(kind) || !/^\d+$/.test(idx)) return new Response("bad request", { status: 400 })
+    if (!/^\d+$/.test(id) || !["glb", "orig", "tex", "snd", "anim", "video"].includes(kind) || !/^\d+$/.test(idx)) return new Response("bad request", { status: 400 })
     setExtraRoots((await db.assetSource.findMany({ select: { root: true } })).map((s) => s.root))
     const row = await db.assetWeapon.findUnique({ where: { id: Number(id) }, select: { data: true } })
     if (!row) return new Response("not found", { status: 404 })
