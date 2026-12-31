@@ -12,7 +12,7 @@ import { FeedForm, field as fieldCls, type FieldDef } from './FeedEdit'
 // Search, sort, facet filters and paging are server-side and live in the URL.
 const TONE: Record<string, string> = { passing: 'text-emerald-300', failing: 'text-red-300', pending: 'text-amber-300', open: 'text-red-300', fixed: 'text-emerald-300', ignored: 'text-zinc-400' }
 const Tone = ({ v }: { v: string }) => <span className={TONE[v] ?? 'text-dim'}>{v}</span>
-const none = (what: string) => `No ${what} match. Post some with the CLI or the ingest API (see the README).`
+const none = (what: string) => `No ${what} match. Post some with the CLI or the ingest API (see docs/health-feeds.md).`
 
 function Shell({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
     return (

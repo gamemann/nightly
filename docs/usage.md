@@ -1,46 +1,20 @@
-# Usage and Claude plan limits
+Usage shows where your tokens go across agent CLIs, how long tasks take and how much GitHub API budget is left.
 
-The Usage page and the plan-usage check. Back to the [README](../README.md#usage).
+![Usage](screenshots/usage.png)
 
-![Usage page](screenshots/usage-claude.png)
+## Pages
 
-`/usage` shows where your Claude Code tokens go, read from the transcript files Claude Code keeps on disk. Totals (today, 7d, 30d, all), a stacked chart over time (by token kind or by model, daily or hourly, with a table view), sortable breakdowns with share bars (project, session, agent type, model, tool, skill or prompt, branch), drill-down from any row to its sessions, and a "Where it goes" panel whose every finding comes with a concrete suggestion: cache-read versus fresh input, biggest tool results, files re-read, polling loops, idle agents, long thinking, subagent fan-out, compactions, oversized context, model mix.
+| Page | Shows |
+| --- | --- |
+| `/usage` | totals (today, 7d, 30d, all), a stacked chart over time, breakdowns, drill-down to sessions, and findings with suggestions |
+| `/usage/tasks` | count, median and p90 active minutes per task type, and totals per map or item |
+| `/usage/github` | GitHub API budget and calls |
 
-- **Works without ClickHouse.** `nightly usage ingest` fills local SQLite tables and the tab reads them, so it is useful on day one. ClickHouse is an optional mirror for big histories: the tab prefers it while it answers and falls back to the local copy (with a notice) when it does not.
-- **Ingest** is incremental (a per-file byte offset and mtime table; only whole lines are read) and dedupes by message id, last write wins, so a message repeated once per content block counts once. Subagent sidechain files are included and attributed to their agent type. Run it from the tab (Ingest now), `nightly usage ingest [--full] [--dir D]`, `curl -X POST "$PANEL/api/usage/ingest"` (panel session, or `Authorization: Bearer $NIGHTLY_USAGE_TOKEN`), or let the scheduler do it: setting `usageAutoIngestMinutes` (0 = off).
-- **Transcripts on another host than the DB**: `scripts/usage-ship.sh` (hourly cron, as the user that reads the transcripts) ingests into a scratch DB under `~/.cache/nightly-usage`, runs `nightly usage export --since <watermark>` (JSON lines of counted rows, no text) and pipes it in chunks into `nightly usage import` (forwarded to the DB host; upsert by id, pushes to ClickHouse like ingest). Needs `usage import` deployed on the DB host.
-- **CLI**: `nightly usage ingest|summary|top <dim>|cost|insights|status|ch-setup`, all with `--json`.
-- **ClickHouse**: `docker compose up -d clickhouse` (pinned official image, named volume, healthcheck, bound to 127.0.0.1 by default; credentials come from `.env`, see `.env.example`; `deploy/clickhouse/schema.sql` creates the database and `ReplacingMergeTree` tables on first start). Then set `usageChEnabled=true` (and `usageChUrl`, `usageChDb`, `usageChUser`) in Settings or the tab's settings box; the password is read from the environment variable named by `usageChPasswordEnv` (default `NIGHTLY_CLICKHOUSE_PASSWORD`) and is never stored or printed. Rows go over the HTTP interface in batches; a failed push never fails the ingest and stays queued for the next one. `usage ingest --resync` re-sends everything. Without Docker, a native ClickHouse server works the same: create the user named by `usageChUser` with that password and grant it ALL on the database (`CREATE USER ... IDENTIFIED BY ...; GRANT ALL ON nightly_usage.* TO ...`), then run `nightly usage ch-setup`. `npm test` also runs a live parity test (same numbers from ClickHouse and sqlite) when a server answers; it uses a scratch database it drops, so the user also needs `GRANT ALL ON nightly_usage_test_*.*`, and skips otherwise.
-- **Settings** (database, editable in the tab): `usageDirs` (comma or newline list, `provider=dir` allowed; blank = each provider's default, see Providers below; env `NIGHTLY_USAGE_DIRS`), `usageProjectMode` (`basename` | `hash` | `none`: how the project label is derived from the working directory), `usageAutoIngestMinutes`, `usagePollMin` (a repeated wait-and-check call within this many minutes counts as polling, default 8), `usageBigResultTokens` (default 8000), `usagePrices`.
-- **Prices are estimates.** `usagePrices` is a JSON table of USD per million tokens by model-name substring (`*` is the fallback), edited in the tab. The defaults are generic placeholders; set your own. Dollar figures are not a bill. Tool-result sizes are estimated from text length (about 3.5 characters per token, a flat 1200 per image).
-- **Privacy**: only counts, ids, tool names, model, branch and the project label are stored. No message, prompt, file or tool-result text is kept; with `usageProjectMode=none` not even the project name. Nightly's own scheduled runs (turns, minutes, recorded cost) are listed next to the transcript data.
-- **Tables** (`usage_*`) are created by `nightly usage ingest`, outside the Prisma schema, so `prisma db push` does not manage them.
-
-## Claude plan usage check
-
-[`scripts/claude-usage.sh`](scripts/claude-usage.sh) reads your Claude plan's current **5-hour** and **weekly** usage. The runner calls it before each run (and the agent between items), and it can be used on its own. Each call costs one tiny request against the 5-hour window.
-
-```bash
-# Show both windows with their reset times.
-scripts/claude-usage.sh
-
-# The same as JSON.
-scripts/claude-usage.sh --json
-
-# Exit 1 if the 5-hour window is at or over 80% or the weekly window at or over 90%.
-# Exit 2 means the check itself could not read the usage; treat that as unknown, not as fine.
-scripts/claude-usage.sh --check 80 90
-```
-
-Claude Code has no documented way to read plan usage outside its interactive `/usage` screen, so the script reads the rate-limit event `claude -p` reports before its answer, and falls back to looser parses if that format changes. When nothing usable comes back, it saves the raw output to `data/usage-probe-last.jsonl` (or `CLAUDE_USAGE_DEBUG_FILE`) for fixing the parse.
-
-## Task time
-
-`/usage/tasks` (CLI `nightly usage tasks [--days N]`) shows count, median and p90 ("slowest 10%") active minutes per task type, plus totals per map or Nightly item. The ingest writes one `usage_task` row per subagent from its `meta.json` description; the hourly `scripts/usage-ship.sh` ships it with the other rows, and the first run after an upgrade fills in every transcript still on disk. Only the description, type, key and queue-wait numbers move; the prompt is read to find a key and dropped. Active time leaves out gaps after a waiting call (sleep, Monitor), gaps over `usageIdleGapMin` and `heavy` queue waits. After changing the typing rules, run `usage ingest --full` against the scratch DB and reset the ship watermark. Update the panel host before the host that ships: an older import rejects the new table.
+Breakdowns are by project, session, agent type, provider, model, skill, branch and tool.
 
 ## Providers
 
-`nightly usage ingest` reads each provider's own session files. Add other directories with `usageDirs` as `provider=dir`.
+`nightly usage ingest` reads each CLI's own files. A provider that does not report tokens is marked as unavailable, not zero.
 
 | Provider | Default location |
 | --- | --- |
@@ -48,6 +22,70 @@ Claude Code has no documented way to read plan usage outside its interactive `/u
 | `openai` (Codex) | `~/.codex/sessions` |
 | `gemini` | `~/.gemini/tmp` |
 | `qwen` | `~/.qwen/tmp`, `~/.qwen/projects` |
-| `opencode` | `~/.local/share/opencode` (`opencode.db`, or the older message files) |
+| `opencode` | `~/.local/share/opencode` (`opencode.db` or older message files) |
 
-A model without a known price is listed as unpriced; add it in `usagePrices`.
+Add directories with `usageDirs` as `provider=dir`.
+
+## Ingest
+
+| Way | How |
+| --- | --- |
+| Command | `bin/nightly usage ingest [--full] [--dir D]` |
+| Panel | Ingest now |
+| HTTP | `POST /api/usage/ingest`, with a session or `Authorization: Bearer $NIGHTLY_USAGE_TOKEN` |
+| Schedule | `usageAutoIngestMinutes` (0 = off) |
+| From another host | `scripts/usage-ship.sh` on an hourly cron; ships counted rows, no text |
+
+Ingest is incremental and counts each message once.
+
+## Prices
+
+Costs are estimates, not a bill. Built-in list prices cover common models and `ollama/` models count as local. Override with `usagePrices`, keyed `provider:model-substring`, `provider/*`, `model-substring` or `*`. A model with no price is listed as unpriced.
+
+## Task time
+
+![Task times](screenshots/usage-tasks.png)
+
+`bin/nightly usage tasks [--days N]` prints the same. Active time leaves out waits and gaps longer than `usageIdleGapMin`. After changing the typing rules run `usage ingest --full`.
+
+## GitHub API budget
+
+![GitHub usage](screenshots/usage-github.png)
+
+`bin/nightly gh status`, `gh calls` and `gh sample` read and record it. Settings `ghWarnPct` (20) and `ghMinLeft` (100) set the warning and the floor.
+
+## Privacy
+
+Only counts, ids, tool names, model, branch and a project label are stored. No prompt, message, file or tool-result text is kept. `usageProjectMode` is `basename`, `hash` or `none`.
+
+## ClickHouse (optional)
+
+The SQLite tables work on their own. For large histories mirror them to ClickHouse:
+
+```sh
+# start the clickhouse compose service (see install.md), then set usageChEnabled=true
+bin/nightly usage ch-setup
+bin/nightly usage ingest --resync
+```
+
+Settings: `usageChUrl`, `usageChDb`, `usageChUser`, and `usageChPasswordEnv`, which names the variable holding the password. The panel falls back to SQLite when ClickHouse does not answer. The `usage_*` tables are outside the Prisma schema.
+
+## Claude plan limits
+
+Claude only. The runner calls this before each run.
+
+```sh
+scripts/claude-usage.sh             # 5-hour and weekly windows
+scripts/claude-usage.sh --json
+scripts/claude-usage.sh --check 80 90   # exit 1 over, 2 unknown
+```
+
+Each call costs one tiny request. Exit 2 means unknown, not fine.
+
+## Other settings
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `usagePollMin` | 8 | a repeated check within this many minutes counts as polling |
+| `usageBigResultTokens` | 8000 | what counts as a big tool result |
+| `usageIdleGapMin` | 10 | idle cut-off for task time |

@@ -1,99 +1,125 @@
-# Automation: schedules, runner, jobs
+Automation is what runs without you: schedules, agent runs, script jobs, checks and CI. This page covers how a run starts, what the runner does and how agents share repositories.
 
-How a run starts, what the runner script does, and how an agent uses the board. Back to the [README](../README.md#automation).
+## Schedules
 
-![Workflows](screenshots/automation-workflows.png)
+| Point | Detail |
+| --- | --- |
+| Fields | cron expression (local time), prompt, extra instructions, provider, model, max turns, overlap |
+| Ticker | the running panel checks every minute; `bin/nightly tick` from cron does the same, alone or alongside |
+| Double starts | each due schedule is claimed atomically, so two tickers do not both fire it |
+| Pause | the "Nightly run" switch (`doRun`) in Workspace settings; **Run now** ignores it |
+| Overlap off | a schedule due while its run is alive records a `skipped` run |
 
-## Scheduler
-There is no cron job to set up. While the web panel is running, it checks every minute whether one of your schedules is due and starts it. The schedules themselves (when, which prompt, any extra instructions) are managed in the panel, and the **Schedules** page shows when the scheduler last checked in, with a warning if it has stopped.
+![Schedules](screenshots/admin-schedules.png)
 
-Runs only start while the panel is up, so keep it running: the included systemd unit does that and starts it again after a reboot (see [Panel](#panel)). A run that has started keeps going if the panel is restarted.
-
-If you would rather not depend on the panel being up, a crontab line does the same job, alongside the panel or instead of it. Two schedulers never start the same schedule twice.
-
-```bash
-# Optional: open your user's crontab.
-crontab -e
-
-# Add this line, using the path you cloned the repository to.
-# tick.log only gets a line when a schedule fires or something breaks.
+```sh
+# Optional, instead of or beside the panel's scheduler
 * * * * * /path/to/nightly/bin/nightly tick >> /path/to/nightly/data/tick.log 2>&1
-
-# To use only the crontab, turn the panel's scheduler off in .env:
-# NIGHTLY_SCHEDULER=off
+# Crontab only: set NIGHTLY_SCHEDULER=off in .env
 ```
 
-## Runner script
-The runner is the shell script each run executes. It decides whether it is safe to run and which repositories to leave alone, then starts the run's AI CLI (Claude Code unless the schedule or run names another provider) with your prompt. [`scripts/run.sh`](scripts/run.sh) is a complete one:
+## Prompts and jobs
 
-- Skips the run when your Claude plan usage is past the limits set in **Settings → Usage limits** (using the usage check below).
-- Finds every Git repository in your workspace. A repository with uncommitted changes is handed to the agent to commit first, unless one of those files changed in the last 90 minutes; then somebody is mid-edit, and the agent is told to stay out of it.
-- Adds the run's id, the agent board instructions and the schedule's own instructions to the prompt, then runs the provider's CLI unattended.
-- Sends Claude's final message, turn count, duration and cost back to the run in the web panel.
+| Kind | What it is | Page |
+| --- | --- | --- |
+| Prompt | text an agent is given; every saved version is kept | `/admin/prompts` |
+| Job | a script whose first line starts with `#!`; runs with no agent and no plan check | `/admin/jobs` |
 
-`scripts/agent-launch.sh` holds the per-provider flags. A customised runner keeps its own gates and pipes the full prompt into it (`agent-launch.sh --check` says whether the provider can start on that box). With `remote-runner.sh`, the provider, model and `NIGHTLY_CMD_*` / `NIGHTLY_<CLI>_*` values are sent to the work box.
+| Job exit code | Run status |
+| --- | --- |
+| `0` | `ok` |
+| `1` | `findings` (it ran and found problems) |
+| `75`, or `heavy` gave up (`124`) | `skipped` |
+| anything else | `failed` |
 
-You can either store it in the database, which lets you edit it from the web panel (with history), or run the file in place.
+![Prompts](screenshots/admin-prompts.png)
 
-```bash
-# Store the included runner in the database (Prompts -> run.sh in the web panel).
-bin/nightly prompt set run.sh --file scripts/run.sh
+## The runner
 
-# Or run scripts/run.sh in place instead; edits then happen in the file.
-bin/nightly set-setting runner scripts/run.sh
+A run executes the runner: the setting `runner`, the variable `NIGHTLY_RUNNER`, or the stored prompt `run.sh`. [`scripts/run.sh`](../scripts/run.sh) is a complete one.
+
+| Step | What it does |
+| --- | --- |
+| Plan check | Claude Code only: skips the run past `usageMaxFiveHour` (80) or `usageMaxWeekly` (90) |
+| Repositories | dirty and quiet ones are handed to the agent to commit first; busy ones are left alone |
+| Prompt | adds the run id, agent board instructions and the schedule's instructions |
+| Start | the CLI of the schedule's provider, unattended; see [providers.md](providers.md) |
+| Result | turns, minutes and cost are read back where the CLI reports them |
+
+`scripts/agent-launch.sh` holds the per-provider flags. A customised runner keeps its own gates and pipes the full prompt into it; `agent-launch.sh --check` says whether the provider can start on that box.
+
+```sh
+bin/nightly prompt set run.sh --file scripts/run.sh   # store it, edit in the panel
+bin/nightly set-setting runner scripts/run.sh         # or run the file in place
 ```
-
-Nothing in the runner is specific to one machine. It is configured with environment variables, which you can put in `.env` (copy [`.env.example`](.env.example)); the CLI loads that file, so they also apply under cron.
-
-Every variable the runner reads is in the [settings reference](settings.md#runner-environment).
 
 > [!WARNING]
-> By default the runner starts the CLI with its permission prompts off (for Claude Code, `--dangerously-skip-permissions`), so the agent can run any command as your user in the workspace. Only point it at repositories you are comfortable letting an agent change, on a machine you are comfortable letting it use.
+> By default the runner skips the agent CLI's approval prompts, so the agent can run any command as your user. Point it only at repositories and machines where that is acceptable. See `NIGHTLY_SKIP_PERMISSIONS` in [providers.md](providers.md).
 
-## Jobs and scripts
+The runner gets `NIGHTLY_RUN_ID`, `NIGHTLY_ROOT`, `NIGHTLY_SCHEDULE_ID`, `NIGHTLY_SCHEDULE_NAME`, `NIGHTLY_PROMPT`, `NIGHTLY_INSTRUCTIONS`, `NIGHTLY_PROVIDER`, `NIGHTLY_MODEL`, `NIGHTLY_MAX_TURNS`, `NIGHTLY_TRIGGER` and `HEAVY_MAX_WAIT`. Its other variables are in [settings.md](settings.md#runner-environment).
 
-A prompt is text an agent is told; a **job** is a runnable script (kind `script`, name ends `.sh`, first line `#!`). `/prompts` lists prompts (with a markdown preview), `/jobs` lists jobs. A prompt whose body starts with `#!` shows a `script` badge. A schedule runs a job with no agent, and the Schedules page shows a `job` or `agent` badge per schedule.
+## Runs
 
-- Exit code contract: `0` ok, `1` findings (the check ran and found problems: run status `findings`, amber, the gates open RSI findings), anything else `failed` (infrastructure or a broken script).
-- The job page shows the last run of its schedules, the linked schedule(s), the contract and a **Run now** button (same as `nightly start <schedule>`).
-- Host, repository path and command are the first lines of the script (`REPO=`, `CMD=`), so they are edited on the Jobs page, never baked into the panel. `nightly prompt rename <old> <new> [--kind script]` keeps the history and the schedules' links.
+Every run keeps its status, summary, report, log, turns, minutes and cost. The log updates while it runs, and **Stop** ends the process group. A line `::nightly-meta {"turns":1,"minutes":2,"costUsd":0.1}` in the output fills those columns.
 
-## How a run starts
+![Runs and reports](screenshots/admin-runs.png)
 
-```
-panel (every minute, src/server/scheduler.ts) and/or crontab:  nightly tick
-           └─ each enabled schedule whose cron matches this minute (and doRun=true), claimed
-              atomically so two tickers cannot both fire it:
-              creates Run(status running, scheduleId) and spawns, detached:
-nightly exec <run>
-           └─ spawns the runner: the `run.sh` prompt (kind script) written to a private temp file,
-              or a path in setting `runner` / env NIGHTLY_RUNNER;
-              with NIGHTLY_RUN_ID, NIGHTLY_SCHEDULE_ID/NAME, NIGHTLY_PROMPT, NIGHTLY_INSTRUCTIONS,
-              NIGHTLY_MAX_TURNS, NIGHTLY_TRIGGER; streams its stdout/stderr into Run.log every 5 s;
-              a line `::nightly-meta {"turns":..,"minutes":..,"costUsd":..}` fills those columns;
-              when it exits, closes the run (ok/failed by exit code) unless the agent already did.
-```
+## Running the panel and the agents on different machines
 
-A schedule that does not allow overlap, due while another run is alive, gets a `skipped` run saying so. Start from `scripts/run.sh` or write your own (Prompts → New, name it `run.sh`): decide what is safe, then `claude -p "$(nightly prompt show "$NIGHTLY_PROMPT")"`. `nightly exec` also passes `NIGHTLY_ROOT`, the repository's path.
+| Script | Use |
+| --- | --- |
+| `scripts/remote-runner.sh` | set `NIGHTLY_RUNNER` to it; runs execute on `NIGHTLY_RUNNER_HOST` over ssh, with the provider, model and `NIGHTLY_CMD_*` / `NIGHTLY_<CLI>_*` values |
+| `scripts/remote-cli.sh` | makes `bin/nightly` on a work machine use the panel's database over ssh |
 
-## How the agent uses it
+## Agent board
 
-```bash
-N=$HOME/stack/nightly/bin/nightly
-RUN=$($N run start)                            # the run exec created
-$N agent join nightly-$RUN --kind nightly --run $RUN --task "..."
-#   before changing a repo: $N agent claim nightly-$RUN <repo>  (exit 3 -> someone is there; message them, move on)
-# prompt gets:  $N brief   (and the run id)
-#   the agent works top-down:  $N show <key>, $N set <key> --status in_progress,
-#   $N note <key> --run $RUN "where it stopped / what was done", $N set <key> --status done,
-#   $N checks --due -> do each -> $N checked <key> --run $RUN --note "...",
-#   new work found -> $N add --title ... --after <key> --repos ... --done-when ...
-$N run finish "$RUN" --status ok --summary "one line" --report-file /tmp/report.md
-$N agent leave nightly-$RUN
+Agents of any provider register here, claim the paths they will change and leave messages.
+
+![Agent board](screenshots/agents.png)
+
+```sh
+RUN=$(bin/nightly run start)
+bin/nightly agent join nightly-$RUN --kind nightly --run $RUN --task "what I am doing"
+bin/nightly agent claim nightly-$RUN <repo>     # exit 3: held by a live agent; exit 4: relaunch guard, give --why
+bin/nightly brief                               # the queue, short
+bin/nightly set <key> --status in_progress
+bin/nightly note <key> --run $RUN "where it stopped"
+bin/nightly checks --due
+bin/nightly checked <key> --run $RUN
+bin/nightly run finish $RUN --status ok --summary "one line"
+bin/nightly agent leave nightly-$RUN
 ```
 
-Rules carried over from the Markdown list: work Queue top-down; an item that cannot be finished in one night goes to `in_progress` with a note saying exactly where it stopped; items are written to be picked up cold (repos, files, a checkable "done when"); only the owner removes a Queue item without doing it; never delete — close as `done`/`wontfix`.
+| State | When |
+| --- | --- |
+| Live | heartbeat within 60 minutes; claims block others |
+| Quiet | the tick ends agents silent for 6 hours and releases their claims |
+| Left | `agent leave`, or `agent sweep` after `agentLeftHours` (12) |
 
-## Agents liveness
+Runners that do not use the CLI can post to `POST /api/agents/heartbeat` with a token. Agents that never registered are listed from `agentSourceCmd` or `agentSourceFile`.
 
-`nightly agent join|heartbeat|leave` (or `POST /api/agents/heartbeat` with the ingest token) registers any runner. An agent is live for an hour after its last heartbeat, then stale, then left after the setting `agentLeftHours` (default 12). The Agents page lists a "Running (unregistered)" section from the setting `agentSourceCmd` (a command printing one agent per line) or `agentSourceFile`.
+## Checks
+
+| Kind | How |
+| --- | --- |
+| Recurring items | items of kind `check` with a cadence; `bin/nightly checks --due` |
+| Check scripts | `bin/nightly check add <name> --script chk-x.sh --interval MIN`; results on the Checks page |
+
+![Checks](screenshots/automation-checks.png)
+
+## CI and releases
+
+The page `/automation/workflows` shows CI workflows and release records.
+
+```sh
+bin/nightly ci sync            # Forgejo first, GitHub rate limited
+bin/nightly ci list --status failure
+bin/nightly releases sync      # v*.*.* tags of repositories under releasesRoots
+bin/nightly releases list
+```
+
+With the setting `ciAutoSync` on (Settings, default off), the scheduler tick syncs CI by itself.
+
+![CI and releases](screenshots/automation-workflows.png)
+
+For agent teams with a plan and steps, see [orchestra.md](orchestra.md).

@@ -1,10 +1,10 @@
-# Map manager
-
 Every converted map per pack, with a fly-camera viewer, a full map editor view, original-versus-converted comparison and quality flags. Converting and uploading are covered in [map-converter](map-converter.md); this page is the reference for the manager itself.
 
 ## Map list
 
-![Map list](screenshots/mgr-map-list.png)
+The list is at `/tools/maps`.
+
+![Map list](screenshots/maps-list.png)
 
 | Control | What it does |
 | --- | --- |
@@ -16,13 +16,11 @@ Every converted map per pack, with a fly-camera viewer, a full map editor view, 
 
 ## Map page
 
-`/tools/assets/<id>` for a map shows the score, a Converted and Original tab, and two modes: Editor and Compare / Fly.
+`/tools/maps/<id>` shows the score, a Converted and Original tab, and two modes: Editor and Compare / Fly.
 
-![Map page](screenshots/mgr-map-detail.png)
+![Map page](screenshots/map-detail.png)
 
 ## Editor mode
-
-![Map editor](screenshots/mgr-map-editor.png)
 
 | Control | What it does |
 | --- | --- |
@@ -48,13 +46,7 @@ A map belongs to the pack (source) it was scanned from. `nightly project map` li
 
 ## RSI findings
 
-Map audits raise flags (for example `MAP_UNTEXTURED`, `MAP_NO_COLLISION`, `MAP_HULLS_ONLY`) that become findings in the `models`/maps domain of the [RSI board](panel.md#rsi-board-home-page); they close as remeasured once a later audit no longer raises them.
-
-## Converter status
-
-![Converter status](screenshots/mgr-map-converter.png)
-
-The status panel lists the available converters, the ones unavailable on this machine and why, and the recent conversion jobs.
+Map audits raise flags (for example `MAP_UNTEXTURED`, `MAP_NO_COLLISION`, `MAP_HULLS_ONLY`) that become findings in the `models`/maps domain of the [RSI board](assets.md#rsi-findings-and-fixes); they close as remeasured once a later audit no longer raises them.
 
 ## CLI
 
@@ -65,4 +57,6 @@ The status panel lists the available converters, the ones unavailable on this ma
 | `nightly map-convert ...` | Conversion jobs, see [map-converter](map-converter.md). |
 | `nightly project map` | Link packs and maps to projects. |
 
-The list page carries the same "Last scanned" / STALE line as the Asset Manager (see docs/assets.md, Freshness). A map missing from the list means the audit job has not run since it was added: check that line, then `nightly start "RSI audit"`.
+## Freshness
+
+The list page carries the same "Last scanned" / STALE line as the asset list (see [assets.md](assets.md#list-page)). A map missing from the list means the audit job has not run since it was added: check that line, then `nightly start "RSI audit"`.

@@ -1,5 +1,3 @@
-# Windows stations
-
 A station is a Windows PC that runs listed programs (for example Godot and Blender) for nightly. It is not
 the [node daemon](nodes.md): a station opens no port. It dials in to nightly over HTTPS, asks for a job,
 runs it and uploads the declared output files. The PC side is a separate project (the "Nightly station for

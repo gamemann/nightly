@@ -1,22 +1,73 @@
-Transcripts: Claude Code conversations in the panel, at /transcripts.
+Conversations shows your agent CLI sessions in the panel, and lets you start and continue Claude Code ones.
 
-Design
-- Index, not copy. `lib/transcripts-store.mjs` scans every readable `~/.claude/projects/**/*.jsonl` (subagent files included) into the Transcript and TranscriptMessage tables: ids, counts, tokens, tools, byte offsets. Message text stays in the file and is read lazily by byte range (`lib/transcripts-files.mjs` `readRange`), rendered by `lib/transcripts-parse.mjs` `renderLine`. Ingest is incremental (tail from the last byte offset) and runs on the scheduler tick and on demand (`nightly transcript refresh`).
-- Safe paths: ids are matched against `ID_RE`, files must resolve under the configured roots (`transcriptDirs`, default every `/home/*/.claude/projects`).
-- The panel never opens SQLite itself. Reads use Prisma raw SQL; writes, ingest and runs go through `bin/nightly transcript ...`.
-- Runs: `lib/transcripts-run.mjs` starts a detached worker (`transcript exec <runId>`) that runs `claude -p --input-format stream-json --output-format stream-json` as the mapped OS user via `sudo -u`. Commands go in `data/transcripts/run-N/cmd.ndjson`, output comes back in `out.ndjson`, so a run survives a panel restart. A resume within 90 s of the session file's last write forks the session, so an open VS Code window on it is not disturbed.
-- Live view: `/api/transcripts/stream?id=N` (SSE) stat-polls the session file and tails the live run's output for partial text.
+![Conversations](screenshots/transcripts-list.png)
 
-The OS user a run uses (`--as USER`, else `transcriptsDefaultUser`) must have its own `claude` login; otherwise the run fails at start with claude's auth error.
+## Per provider
 
-Settings: `transcriptDirs`, `transcriptsIdleMinutes`, `transcriptsDefaultUser` (OS user claude runs as until the account system maps users to nodes).
+| Agent CLI | Read | Start and continue | Files read |
+| --- | --- | --- | --- |
+| Claude Code | yes | yes | `~/.claude/projects/**/*.jsonl` |
+| Codex | yes | no | `~/.codex/sessions` |
+| Gemini CLI | yes | no | `~/.gemini/tmp` |
+| Qwen Code | yes | no | `~/.qwen` |
+| OpenCode | JSONL exports only | no | sessions in `opencode.db` count on Usage but are not shown here |
 
-CLI: `nightly transcript list|show|start|send|stop|refresh`.
+## Pages
 
-Extension points: `src/server/transcriptsAccess.ts` is the only seam to the account system (replace `getViewer`). Permissions used: transcripts.view, transcripts.viewAll, transcripts.run, nodes.use, agents.view.
+| Page | Shows |
+| --- | --- |
+| `/transcripts` | session list |
+| `/transcripts/new` | start a Claude Code conversation |
+| `/transcripts/<id>`, `/transcripts/session/<sid>` | one conversation, live while running |
+| `/transcripts/agents` | subagent threads with their parent, tools and tokens |
 
-Known limits: in print mode a tool needing approval under the default permission mode is denied (live approval needs `--permission-prompt-tool stdio`); subagent files created after the last full ingest are found on the next full ingest.
+![New conversation](screenshots/transcripts-new.png)
 
-## Providers
+## How it works
 
-The viewer reads Claude Code, Codex, Gemini CLI and Qwen Code session files. Starting and continuing a conversation from the panel works with Claude Code only. OpenCode sessions kept in `opencode.db` are counted on the Usage tab but not shown here (the viewer reads files).
+| Topic | Detail |
+| --- | --- |
+| Index, not copy | ids, counts, tokens, tools and byte offsets are stored; message text is read from the session file on demand |
+| Ingest | incremental, on the scheduler tick and with `nightly transcript ingest` |
+| Roots | only files under `transcriptDirs` are opened |
+| Runs | a detached worker runs `claude -p` with stream-JSON input and output, so a run survives a panel restart |
+| OS user | `--as USER` or `transcriptsDefaultUser`, through `sudo -n`; that user needs its own `claude` login |
+| Credentials | `ANTHROPIC_*` and `CLAUDE_CODE_OAUTH_TOKEN` are removed from the run's environment |
+| Fork | continuing a session written in the last 90 seconds forks it, leaving an open editor window alone |
+| Live view | server-sent events at `/api/transcripts/stream?id=N` |
+
+## Command line
+
+```sh
+bin/nightly transcript list --limit 20
+bin/nightly transcript show <id>
+bin/nightly transcript start ...
+bin/nightly transcript send ...
+bin/nightly transcript stop ...
+```
+
+Arguments are listed in [cli.md](cli.md#conversations).
+
+## Permissions
+
+| Permission | Allows |
+| --- | --- |
+| `transcripts.view` | your own conversations |
+| `transcripts.viewAll` | everyone's |
+| `transcripts.run`, with `nodes.use` | starting and continuing |
+| `agents.view` | the agents page |
+
+## Limits
+
+| Limit | Detail |
+| --- | --- |
+| Tool approval | in the default permission mode a tool that needs approval is denied; there is no live approval prompt |
+| New subagent files | found on the next full ingest |
+
+## Settings
+
+| Setting | Meaning |
+| --- | --- |
+| `transcriptDirs` | where to look; entries may name the provider (`provider=dir`) |
+| `transcriptsIdleMinutes` | when a session counts as idle |
+| `transcriptsDefaultUser` | OS user for runs |

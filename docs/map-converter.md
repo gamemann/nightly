@@ -1,7 +1,3 @@
-# Map converter and map manager
-
-![Map converter](screenshots/tool-map-converter.png)
-
 Convert maps between engine formats as queued jobs. Jobs live in the table `map_convert_job`; the panel starts them detached, a node with the `map-convert` kind can run them, and the CLI can run one in the foreground.
 
 ## Formats
@@ -13,6 +9,8 @@ Convert maps between engine formats as queued jobs. Jobs live in the table `map_
 | `vmf`, `quake-map`, `obj`, `glb` | `gs-map` | Nothing extra. |
 | `fbx`, `dae` | `glb` | Nothing extra. |
 | `gs-map` | `bsp` | A compiler: set `mapCompiler` (argv template with `{input}`, `{outDir}`, `{name}`). Without one the result is the `.vmf` only, with a warning. |
+
+![Map converter](screenshots/map-converter.png)
 
 `nightly map-convert --formats` lists what is registered and what is unavailable on this machine, and why.
 
@@ -30,7 +28,7 @@ Convert maps between engine formats as queued jobs. Jobs live in the table `map_
 
 ## Settings
 
-The `mapOriginal*` keys are per-source config of an asset source (`nightly assets source set NAME ...`, see [assets](assets.md)); the rest are panel settings.
+The `mapOriginal*` keys are per-source config of an asset source (`nightly assets source set NAME ...`, see [assets.md](assets.md)); the rest are panel settings.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -55,8 +53,4 @@ The settings are environment variables, or a file named by `MAP_ORIGINALS_CONF`;
 
 Originals contain other people's textures and models. They are for reference behind the panel's login: never commit them, publish them or put them in a pack.
 
-## Map manager
-
-![Map manager](screenshots/tool-map-manager.png)
-
-Lists converted maps per project with triangle and spawn counts and opens them in a viewer; it reads the same tables `nightly maps list` prints. Full reference: [map-manager](map-manager.md).
+The list and viewer for converted maps are in [map-manager.md](map-manager.md).

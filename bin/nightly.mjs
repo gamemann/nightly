@@ -1,4 +1,4 @@
-// nightly -- CLI over the nightly to-do database. See README.md for the reference.
+// nightly -- CLI over the nightly to-do database. See docs/cli.md for the reference.
 import '../lib/env.mjs'   // first: the other modules read process.env when they load
 import { OWNER } from '../lib/owner.mjs'
 import { spawn, spawnSync } from 'node:child_process'

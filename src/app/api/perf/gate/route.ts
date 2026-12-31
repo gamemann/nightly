@@ -3,7 +3,7 @@ import { perfGate } from "~/server/perfRouter"
 
 // CI perf gate: GET or POST /api/perf/gate?game=fc&run=latest|<id>|<commit>[&platform=&role=&map=&bots=][&budgets=0][&baseline=0][&noisePct=&sigma=&minRuns=&runs=]
 // Answers 200 {pass:true,...} or 422 {pass:false,failures:[...]} (so `curl -f` fails the job), 404 when no run matches. Same auth as ingest:
-// "Authorization: Bearer nps_..." (a token from `nightly perf token add`) or the panel session. See README, "Perf gate in CI".
+// "Authorization: Bearer nps_..." (a token from `nightly perf token add`) or the panel session. See docs/perf.md.
 const FLAGS: Record<string, string> = { platform: "platform", role: "role", map: "map", bots: "bots", noisePct: "noise-pct", sigma: "sigma", minRuns: "min-runs", runs: "runs" }
 
 async function handle(req: Request) {

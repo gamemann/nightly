@@ -1,5 +1,3 @@
-# Nodes
-
 A node is a machine the panel knows about. There are two types, set when it is added.
 
 ![Nodes](screenshots/admin-nodes.png)
