@@ -24,12 +24,14 @@ crontab -e
 ```
 
 ## Runner script
-The runner is the shell script each run executes. It decides whether it is safe to run and which repositories to leave alone, then starts Claude Code with your prompt. [`scripts/run.sh`](scripts/run.sh) is a complete one:
+The runner is the shell script each run executes. It decides whether it is safe to run and which repositories to leave alone, then starts the run's AI CLI (Claude Code unless the schedule or run names another provider) with your prompt. [`scripts/run.sh`](scripts/run.sh) is a complete one:
 
 - Skips the run when your Claude plan usage is past the limits set in **Settings → Usage limits** (using the usage check below).
 - Finds every Git repository in your workspace. A repository with uncommitted changes is handed to the agent to commit first, unless one of those files changed in the last 90 minutes; then somebody is mid-edit, and the agent is told to stay out of it.
-- Adds the run's id, the agent board instructions and the schedule's own instructions to the prompt, then runs `claude -p` unattended.
+- Adds the run's id, the agent board instructions and the schedule's own instructions to the prompt, then runs the provider's CLI unattended.
 - Sends Claude's final message, turn count, duration and cost back to the run in the web panel.
+
+`scripts/agent-launch.sh` holds the per-provider flags. A customised runner keeps its own gates and pipes the full prompt into it (`agent-launch.sh --check` says whether the provider can start on that box). With `remote-runner.sh`, the provider, model and `NIGHTLY_CMD_*` / `NIGHTLY_<CLI>_*` values are sent to the work box.
 
 You can either store it in the database, which lets you edit it from the web panel (with history), or run the file in place.
 
@@ -46,7 +48,7 @@ Nothing in the runner is specific to one machine. It is configured with environm
 Every variable the runner reads is in the [settings reference](settings.md#runner-environment).
 
 > [!WARNING]
-> By default the runner starts Claude Code with `--dangerously-skip-permissions`, so the agent can run any command as your user in the workspace. Only point it at repositories you are comfortable letting an agent change, on a machine you are comfortable letting it use.
+> By default the runner starts the CLI with its permission prompts off (for Claude Code, `--dangerously-skip-permissions`), so the agent can run any command as your user in the workspace. Only point it at repositories you are comfortable letting an agent change, on a machine you are comfortable letting it use.
 
 ## Jobs and scripts
 
