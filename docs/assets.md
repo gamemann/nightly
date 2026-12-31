@@ -65,7 +65,7 @@ The panel does not judge assets by itself. It runs an audit script and ingests i
 
 The script is taken from the setting `rsiAuditScript`, then `NIGHTLY_RSI_AUDIT`, then the game framework's own audit tool; if none exists a `NO_AUDIT_TOOL` finding is raised. Output goes to `rsiAuditDir`, `NIGHTLY_ASSETS_DIR` or `data/rsi-assets` (the panel follows the variable only).
 
-When the panel has no pack checkouts, `scripts/assets-snapshot.mjs` on the audit host also copies the recordings it lists to `data/rsi-assets/sounds/<source>/` on the panel host (`scripts/assets-sounds-sync.sh`), so they play on the asset pages.
+When the panel has no pack checkouts, `scripts/assets-snapshot.mjs` on the audit host also copies the recordings it lists to `data/rsi-assets/sounds/<source>/` on the panel host (`scripts/assets-sounds-sync.sh`), and the stock files a game's sound classes use to `event-stock/` in the game's folder, so they play on the asset pages.
 
 ## RSI: findings and fixes
 

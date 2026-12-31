@@ -26,7 +26,7 @@ export type DetailData = {
         model?: { glb?: string; viewer_glb?: string; tris?: number; verts?: number; materials?: number; meshes?: number; bbox?: number[]; primitive_meshes?: string[] }
         textures?: { name: string; w: number; h: number; format: string; bytes: number; maps?: string[]; pot?: boolean; embedded?: boolean }[]
         animations?: { name: string; length: number; tracks: number; flags?: string[]; mag_displacement?: number | null }[]
-        sounds?: { name: string; len: number; rate: number; bytes: number; channels?: number; format?: string; event?: string; game?: string; kind?: string; synth?: string; file?: string; max_distance?: number; concurrent?: number; source?: string }[]
+        sounds?: { name: string; len: number; rate: number; bytes: number; channels?: number; format?: string; event?: string; playable?: boolean; game?: string; kind?: string; synth?: string; file?: string; max_distance?: number; concurrent?: number; source?: string }[]
         /** set when the clips or sounds are another weapon's (lib/assets-inherit.mjs): "pack/weaponId" */
         inherited?: { anim?: string; sounds?: string }
         compare?: { status: string; pack?: string; weapon_id?: string; diff?: string[] }
@@ -255,6 +255,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
                             <div className="flex flex-wrap items-baseline gap-x-3"><span className="rounded bg-sky-400/15 px-1.5 text-sky-300">event</span><span className="font-medium">{s.name}</span><span className="font-mono text-dim">{s.event}</span><span className="text-dim">{s.game} / {s.kind}</span></div>
                             <div className="mt-1 text-dim">{s.synth ? `synthesised: ${s.synth}` : s.file ? `file: ${s.file}` : "no file"}{s.max_distance ? `, audible ${s.max_distance} m` : ""}{s.concurrent ? `, ${s.concurrent} voices` : ""}</div>
                             {s.source && <div className="font-mono text-[11px] text-muted">{s.source}</div>}
+                            {s.playable && <div className="mt-1"><SoundPlayer src={fileUrl(d.id, "snd", i)} /></div>}
                         </div>) :
                         <div key={i} className="rounded-lg border border-line bg-panel/40 p-2">
                             <div className="mb-1 flex flex-wrap items-baseline gap-x-3 text-[12px]"><span className="font-medium">{s.name}</span><span className="tabular-nums text-dim">{(s.len ?? 0).toFixed(2)} s, {s.rate} Hz{s.channels ? `, ${s.channels} ch` : ""}, {kb(s.bytes)}</span></div>
