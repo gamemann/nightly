@@ -13,7 +13,8 @@ NIGHTLY="${NIGHTLY_ROOT:-/home/core/projects/nightly}/bin/nightly"
 
 only=()
 if [[ $all != --all ]]; then
-    ids=$("$NIGHTLY" assets captures plan "$game" | cut -f1 | grep -E '^[A-Za-z0-9_.-]+$' | paste -sd, -) || true
+    plan=$("$NIGHTLY" assets captures plan "$game")
+    ids=$(cut -f1 <<< "$plan" | grep -E '^[A-Za-z0-9_.-]+$' | paste -sd, -) || true
     [[ -n $ids ]] || { echo "captures: every $game weapon is up to date"; exit 0; }
     only=(--only "$ids")
 fi
