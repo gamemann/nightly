@@ -11,11 +11,12 @@ export async function POST(req: Request) {
     const form = await req.formData()
     const s = (k: string) => String(form.get(k) ?? "").trim()
     const back = s("back").startsWith("/tools/maps/mappings") ? s("back") : "/tools/maps/mappings"
-    const done = () => new Response(null, { status: 303, headers: { Location: encodeURI(decodeURI(back)) } })
+    const u = new URL(back, "http://panel")
+    const done = () => new Response(null, { status: 303, headers: { Location: u.pathname + u.search } })
     if (s("action") === "delete") {
         const id = Number(s("id"))
         if (!Number.isInteger(id)) return Response.json({ error: "bad id" }, { status: 400 })
-        await db.mapMapping.deleteMany({ where: { id } })
+        await db.map_mapping.deleteMany({ where: { id } })
         return done()
     }
     const scope = s("scope")
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
     const tint = s("tint")
     if (tint && !/^#?[0-9a-fA-F]{6}$/.test(tint)) return Response.json({ error: "tint must be a hex colour" }, { status: 400 })
     const now = new Date().toISOString()
-    const set = { matching: row.matching, replacement: row.replacement, source: row.source, url: row.url, author: row.author, licence: row.licence, note: row.note, data: JSON.stringify(tint ? { tint } : {}), enabled: true, updatedAt: now, updatedBy: auth.viewer.username }
-    await db.mapMapping.upsert({ where: { scope_game_map_kind_original: key }, create: { ...key, ...set, createdAt: now }, update: set })
+    const set = { matching: row.matching, replacement: row.replacement, source: row.source, url: row.url, author: row.author, licence: row.licence, note: row.note, data: JSON.stringify(tint ? { tint } : {}), enabled: 1, updatedAt: now, updatedBy: auth.viewer.username }
+    await db.map_mapping.upsert({ where: { scope_game_map_kind_original: key }, create: { ...key, ...set, createdAt: now }, update: set })
     return done()
 }

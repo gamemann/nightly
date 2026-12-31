@@ -1038,7 +1038,7 @@ model AssetRating {
 
 /// Maps > Mappings: conversion mappings added or edited in the panel (scope global | game | map), read by the map
 /// converter (gsbsp/mappings_db.py creates the same table, so the columns and index must match).
-model MapMapping {
+model map_mapping {
   id          Int    @id @default(autoincrement())
   scope       String @default("global")
   game        String @default("")
@@ -1059,7 +1059,6 @@ model MapMapping {
   updatedBy   String @default("")
 
   @@unique([scope, game, map, kind, original], map: "map_mapping_scope_game_map_kind_original_key")
-  @@map("map_mapping")
 }
 
 /// Every mapping each converted map used (from the converter's <map>.mappings.json report); replaced per map.

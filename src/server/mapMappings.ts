@@ -97,7 +97,7 @@ async function extract(type: 'texture' | 'model', side: 'original' | 'converted'
 }
 
 export async function panelRows(f: { kind?: string; original?: string; q?: string }) {
-    return db.mapMapping.findMany({
+    return db.map_mapping.findMany({
         where: { ...(f.kind ? { kind: f.kind } : {}), ...(f.original ? { original: f.original } : {}), ...(f.q ? { original: { contains: f.q } } : {}) },
         orderBy: { id: 'desc' }, take: 100,
     })
