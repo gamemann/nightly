@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { MapPropPreview } from "~/components/tools/MapPropPreview"
-import { LinkTabs } from "~/components/shell/ui"
+import { MapsHeader } from "~/components/tools/MapsHeader"
+import { ModelThumb } from "~/components/tools/ModelThumb"
 import { allowed } from "~/lib/nav"
 import { getViewer } from "~/server/auth"
 import { group, groups, packs, PAGE, pageNo, panelRows, panelRowsFor, usedBy, type Filter, type Group, type Key } from "~/server/mapMappings"
@@ -10,6 +11,7 @@ import { EDIT_KIND_OF, EDIT_KINDS, LICENCES, SCOPES, USE_KINDS } from "../../../
 export const dynamic = "force-dynamic"
 
 const BASE = "/tools/maps/mappings"
+const CELL = "px-3 py-2 align-middle"
 type Params = Record<string, string | string[] | undefined>
 const one = (p: Params, k: string) => { const v = p[k]; return (Array.isArray(v) ? v[0] : v) ?? "" }
 const query = (o: Record<string, string | number>) => { const q = new URLSearchParams(Object.entries(o).filter(([, v]) => v !== "").map(([k, v]) => [k, String(v)])).toString(); return q ? `${BASE}?${q}` : BASE }
@@ -31,9 +33,8 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
     const original = one(p, "original")
     return (
         <div>
-            <div className="mx-auto max-w-6xl px-6 pt-5 max-md:px-3"><h1 className="text-[15px] font-semibold tracking-tight">Maps</h1></div>
-            <LinkTabs tabs={[["/tools/maps", "Maps"], [BASE, "Mappings"]]} active={BASE} />
-            <div className="mx-auto max-w-6xl space-y-4 px-6 py-4 max-md:px-3">
+            <MapsHeader active={BASE} />
+            <div className="panel-content space-y-4 px-6 pb-8 max-md:px-4">
                 {original
                     ? <Detail k={{ kind: one(p, "kind"), original, replacement: one(p, "replacement") }} canEdit={canEdit} />
                     : <List filter={filter} page={pageNo(one(p, "page"))} canEdit={canEdit} />}
@@ -58,10 +59,10 @@ async function List({ filter, page, canEdit }: { filter: Filter; page: number; c
             <p className="text-[12px] text-muted">{total} mappings</p>
             <div className="panel-table overflow-x-auto">
                 <table className="w-full text-[13px]">
-                    <thead><tr>{["Kind", "Original", "Replacement", "Rule", "Licence", "Maps", "Uses"].map((h) => <th key={h} className="text-left">{h}</th>)}</tr></thead>
+                    <thead><tr className="border-b border-line">{["Kind", "Original", "Replacement", "Rule", "Licence", "Maps", "Uses"].map((h) => <th key={h} className={`${CELL} text-left font-normal text-muted`}>{h}</th>)}</tr></thead>
                     <tbody>
                         {rows.map((r) => <Line key={`${r.kind}|${r.original}|${r.replacement}`} r={r} />)}
-                        {!rows.length && <tr><td colSpan={7} className="text-muted">Nothing matches. Fill the tab with `nightly map-mappings ingest`.</td></tr>}
+                        {!rows.length && <tr><td colSpan={7} className={`${CELL} text-muted`}>Nothing matches. Fill the tab with `nightly map-mappings ingest`.</td></tr>}
                     </tbody>
                 </table>
             </div>
@@ -78,19 +79,22 @@ async function List({ filter, page, canEdit }: { filter: Filter; page: number; c
 function Line({ r }: { r: Group }) {
     const k = { kind: r.kind, original: r.original, replacement: r.replacement }
     const href = query(k)
-    const thumb = (side: string) => isImage(r.kind)
+    const thumb = (side: "original" | "converted") => isImage(r.kind)
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={previewUrl("texture", side, k)} alt="" loading="lazy" width={40} height={40} className="mr-2 inline-block size-10 rounded object-cover align-middle" />
-        : null
+        ? <img src={previewUrl("texture", side, k)} alt="" loading="lazy" width={56} height={56} className="size-14 shrink-0 rounded object-cover" />
+        : r.kind === "model" ? <ModelThumb url={previewUrl("model", side, k)} className="size-14 shrink-0 rounded" /> : null
+    const named = (side: "original" | "converted", name: string) => (
+        <div className="flex items-center gap-2.5">{thumb(side)}<Link className="min-w-0 break-all underline" href={href}>{name}</Link></div>
+    )
     return (
-        <tr>
-            <td>{r.kind}</td>
-            <td className="break-all">{thumb("original")}<Link className="underline" href={href}>{r.original}</Link></td>
-            <td className="break-all">{r.unmapped ? <span className="text-muted">unmapped{r.replacement ? ` (${r.replacement})` : ""}</span> : <>{thumb("converted")}<Link href={href}>{r.replacement}</Link></>}</td>
-            <td>{r.rule}</td>
-            <td>{r.licence}</td>
-            <td>{r.maps}</td>
-            <td>{r.uses}</td>
+        <tr className="border-b border-line/50 hover:bg-hover">
+            <td className={`${CELL} text-dim`}>{r.kind}</td>
+            <td className={`${CELL} min-w-64`}>{named("original", r.original)}</td>
+            <td className={`${CELL} min-w-64`}>{r.unmapped ? <span className="text-muted">unmapped{r.replacement ? ` (${r.replacement})` : ""}</span> : named("converted", r.replacement)}</td>
+            <td className={`${CELL} text-dim`}>{r.rule}</td>
+            <td className={`${CELL} whitespace-nowrap text-dim`}>{r.licence}</td>
+            <td className={`${CELL} tabular-nums`}>{r.maps}</td>
+            <td className={`${CELL} tabular-nums`}>{r.uses}</td>
         </tr>
     )
 }

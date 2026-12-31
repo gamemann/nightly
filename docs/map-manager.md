@@ -46,7 +46,7 @@ A map belongs to the pack (source) it was scanned from. `nightly project map` li
 
 ## Mappings
 
-Maps > Mappings (`/tools/maps/mappings`) lists every texture, material, model, sound, sky and entity of the converted maps with what replaced it, and shows, plays or turns the two side by side. Mappings added there go to the `map_mapping` table, which the converter reads (`--mappings-db`); the order is map, game, global, then the converter's JSON rules. The next conversion uses them.
+Maps > Mappings (`/tools/maps/mappings`) lists every texture, material, model, sound, sky and entity of the converted maps with what replaced it, and shows, plays or turns the two side by side; textures and models have a small picture of each side in the list. Mappings added there go to the `map_mapping` table, which the converter reads (`--mappings-db`); the order is map, game, global, then the converter's JSON rules. The next conversion uses them.
 
 The list comes from the converter's reports. Make a bundle on the machine that has the maps, copy it to the machine with the database, and load it:
 
