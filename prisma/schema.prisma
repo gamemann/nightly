@@ -1035,3 +1035,51 @@ model AssetRating {
 
   @@index([pack, weaponId])
 }
+
+/// Maps > Mappings: conversion mappings added or edited in the panel (scope global | game | map), read by the map
+/// converter (gsbsp/mappings_db.py creates the same table, so the columns and index must match).
+model MapMapping {
+  id          Int    @id @default(autoincrement())
+  scope       String @default("global")
+  game        String @default("")
+  map         String @default("")
+  kind        String
+  original    String
+  matching    String @default("exact")
+  replacement String @default("")
+  data        String @default("{}")
+  source      String @default("")
+  url         String @default("")
+  author      String @default("")
+  licence     String @default("")
+  note        String @default("")
+  enabled     Int    @default(1)
+  createdAt   String @default("")
+  updatedAt   String @default("")
+  updatedBy   String @default("")
+
+  @@unique([scope, game, map, kind, original], map: "map_mapping_scope_game_map_kind_original_key")
+  @@map("map_mapping")
+}
+
+/// Every mapping each converted map used (from the converter's <map>.mappings.json report); replaced per map.
+model MapMappingUse {
+  id          Int    @id @default(autoincrement())
+  pack        String
+  mapId       String
+  kind        String
+  original    String
+  replacement String @default("")
+  rule        String @default("")
+  source      String @default("")
+  url         String @default("")
+  author      String @default("")
+  licence     String @default("")
+  unmapped    Int    @default(0)
+  count       Int    @default(0)
+  data        String @default("{}")
+  reportedAt  String @default("")
+
+  @@unique([pack, mapId, kind, original, replacement])
+  @@index([kind, original])
+}
