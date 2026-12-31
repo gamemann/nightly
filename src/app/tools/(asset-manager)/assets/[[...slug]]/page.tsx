@@ -55,7 +55,9 @@ export default async function AssetsPage({ params, searchParams }: { params: Pro
         slot: l.slot, pos: [l.px, l.py, l.pz], rot: [l.rx, l.ry, l.rz], scale: [l.sx, l.sy, l.sz], node: l.node, meta: JSON.parse(l.meta || "{}") as Record<string, unknown>,
         other: { id: other.id, pack: other.pack, weaponId: other.weaponId, tris: other.tris, hasModel: other.hasModel === 1 },
     })
+    const ratings = await db.assetRating.findMany({ where: { pack: row.pack, weaponId: row.weaponId }, orderBy: { id: "desc" }, select: { userId: true, userName: true, rating: true, note: true, at: true } })
     const d: DetailData = {
+        ratings,
         attachments: mine.map((l) => link(l, l.attachment)), fits: fits.map((l) => link(l, l.parent)),
         id: row.id, pack: row.pack, game: row.game, weaponId: row.weaponId, display: describe(row.pack, row.weaponId).name, kind: row.kind, tab: kindRow?.tab ?? "", source: row.source, score: row.score, pass: row.pass === 1, verdict: row.verdict, auditedAt: row.auditedAt,
         hasModel: !!files?.glb, data: data as DetailData["data"],

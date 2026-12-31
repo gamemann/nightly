@@ -1021,3 +1021,17 @@ model OrchestraWorker {
   name  String @id
   state String
 }
+
+/// A person's 1-100 rating of an asset; keyed by (pack, weaponId) so a rescan never loses it.
+model AssetRating {
+  id       Int    @id @default(autoincrement())
+  pack     String
+  weaponId String
+  userId   Int    @default(0)
+  userName String @default("")
+  rating   Int
+  note     String @default("")
+  at       String
+
+  @@index([pack, weaponId])
+}

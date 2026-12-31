@@ -42,6 +42,8 @@ CREATE TABLE "Run" (
     "minutes" REAL,
     "costUsd" REAL,
     "trigger" TEXT NOT NULL DEFAULT 'cron',
+    "provider" TEXT NOT NULL DEFAULT 'claude-code',
+    "model" TEXT NOT NULL DEFAULT '',
     "pid" INTEGER,
     "scheduleId" INTEGER,
     CONSTRAINT "Run_scheduleId_fkey" FOREIGN KEY ("scheduleId") REFERENCES "Schedule" ("id") ON DELETE SET NULL ON UPDATE CASCADE
@@ -56,6 +58,8 @@ CREATE TABLE "Schedule" (
     "prompt" TEXT NOT NULL DEFAULT 'nightly.md',
     "instructions" TEXT NOT NULL DEFAULT '',
     "maxTurns" INTEGER NOT NULL DEFAULT 400,
+    "provider" TEXT NOT NULL DEFAULT 'claude-code',
+    "model" TEXT NOT NULL DEFAULT '',
     "allowOverlap" BOOLEAN NOT NULL DEFAULT false,
     "lastFiredAt" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -304,6 +308,7 @@ CREATE TABLE "AssetWeapon" (
     "fileHash" TEXT NOT NULL DEFAULT '',
     "shape" INTEGER NOT NULL DEFAULT 0,
     "coverage" TEXT NOT NULL DEFAULT '',
+    "verdict" TEXT NOT NULL DEFAULT '',
     "vendoredFrom" TEXT NOT NULL DEFAULT ''
 );
 
@@ -335,17 +340,6 @@ CREATE TABLE "AssetKind" (
 );
 
 -- CreateTable
-CREATE TABLE "RsiFlag" (
-    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-    "match" TEXT NOT NULL,
-    "domain" TEXT NOT NULL DEFAULT '',
-    "action" TEXT NOT NULL DEFAULT '',
-    "label" TEXT NOT NULL DEFAULT '',
-    "sort" INTEGER NOT NULL DEFAULT 0,
-    "updatedAt" TEXT NOT NULL DEFAULT ''
-);
-
--- CreateTable
 CREATE TABLE "RsiFinding" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "domain" TEXT NOT NULL,
@@ -365,6 +359,17 @@ CREATE TABLE "RsiFinding" (
     "lastSeenAt" DATETIME NOT NULL,
     "fixedAt" DATETIME,
     "history" TEXT NOT NULL DEFAULT '[]'
+);
+
+-- CreateTable
+CREATE TABLE "RsiFlag" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "match" TEXT NOT NULL,
+    "domain" TEXT NOT NULL DEFAULT '',
+    "action" TEXT NOT NULL DEFAULT '',
+    "label" TEXT NOT NULL DEFAULT '',
+    "sort" INTEGER NOT NULL DEFAULT 0,
+    "updatedAt" TEXT NOT NULL DEFAULT ''
 );
 
 -- CreateTable
@@ -682,6 +687,7 @@ CREATE TABLE "Transcript" (
     "projectSlug" TEXT,
     "gitBranch" TEXT NOT NULL DEFAULT '',
     "model" TEXT NOT NULL DEFAULT '',
+    "provider" TEXT NOT NULL DEFAULT 'claude-code',
     "filePath" TEXT NOT NULL,
     "offset" INTEGER NOT NULL DEFAULT 0,
     "size" INTEGER NOT NULL DEFAULT 0,
@@ -717,6 +723,7 @@ CREATE TABLE "TranscriptMessage" (
     "byteStart" INTEGER NOT NULL,
     "byteLen" INTEGER NOT NULL,
     "model" TEXT NOT NULL DEFAULT '',
+    "provider" TEXT NOT NULL DEFAULT 'claude-code',
     "sidechain" INTEGER NOT NULL DEFAULT 0,
     "meta" INTEGER NOT NULL DEFAULT 0,
     "inTok" INTEGER NOT NULL DEFAULT 0,
@@ -739,6 +746,7 @@ CREATE TABLE "TranscriptRun" (
     "pid" INTEGER NOT NULL DEFAULT 0,
     "status" TEXT NOT NULL DEFAULT 'starting',
     "model" TEXT NOT NULL DEFAULT '',
+    "provider" TEXT NOT NULL DEFAULT 'claude-code',
     "effort" TEXT NOT NULL DEFAULT '',
     "permissionMode" TEXT NOT NULL DEFAULT 'default',
     "cwd" TEXT NOT NULL DEFAULT '',
@@ -786,6 +794,36 @@ CREATE TABLE "LocStat" (
     "byLanguage" TEXT NOT NULL DEFAULT '[]',
     "sha" TEXT NOT NULL DEFAULT '',
     CONSTRAINT "LocStat_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "OrchestraRun" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "state" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "OrchestraTemplate" (
+    "name" TEXT NOT NULL PRIMARY KEY,
+    "state" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "OrchestraWorker" (
+    "name" TEXT NOT NULL PRIMARY KEY,
+    "state" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "AssetRating" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "pack" TEXT NOT NULL,
+    "weaponId" TEXT NOT NULL,
+    "userId" INTEGER NOT NULL DEFAULT 0,
+    "userName" TEXT NOT NULL DEFAULT '',
+    "rating" INTEGER NOT NULL,
+    "note" TEXT NOT NULL DEFAULT '',
+    "at" TEXT NOT NULL
 );
 
 -- CreateIndex
@@ -1064,7 +1102,6 @@ CREATE UNIQUE INDEX "ProjectPack_projectId_pack_key" ON "ProjectPack"("projectId
 -- CreateIndex
 CREATE INDEX "LocStat_projectId_scannedAt_idx" ON "LocStat"("projectId", "scannedAt");
 
+-- CreateIndex
+CREATE INDEX "AssetRating_pack_weaponId_idx" ON "AssetRating"("pack", "weaponId");
 
-CREATE TABLE "OrchestraRun" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "state" TEXT NOT NULL);
-CREATE TABLE "OrchestraTemplate" ("name" TEXT NOT NULL PRIMARY KEY, "state" TEXT NOT NULL);
-CREATE TABLE "OrchestraWorker" ("name" TEXT NOT NULL PRIMARY KEY, "state" TEXT NOT NULL);

@@ -1,5 +1,6 @@
 "use client"
 import { JudgeBadge } from "./JudgeBadge"
+import { AssetRating, RatingBadge, newest, type Rating } from "./AssetRating"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { AssetViewer, type AnimState, type ClipRequest, type Mounted } from "./AssetViewer"
@@ -17,7 +18,7 @@ const listHref = (tab: string, f: Record<string, string>) => tab === "maps" ? `/
 /** One attachment link seen from either end: `other` is the asset at the far end; pos (m), rot (degrees) and scale are in the weapon's model space. */
 export type AttachLink = { slot: string; pos: number[]; rot: number[]; scale: number[]; node: string; meta: Record<string, unknown>; other: { id: number; pack: string; weaponId: string; tris: number; hasModel: boolean } }
 export type DetailData = {
-    attachments: AttachLink[]; fits: AttachLink[]
+    attachments: AttachLink[]; fits: AttachLink[]; ratings: Rating[]
     id: number; pack: string; game: string; weaponId: string; display: string; kind: string; tab: string; source: string; score: number; pass: boolean; verdict: string; auditedAt: string; hasModel: boolean
     data: {
         source_commit?: string; last_changed?: string
@@ -138,6 +139,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
                 <span className={`text-[22px] font-semibold tabular-nums ${scoreCls(d.score)}`}>{d.score}</span>
                 <span className={`rounded px-1.5 ${d.verdict === "unverified" ? "bg-amber-400/15 text-amber-300" : d.pass ? "bg-emerald-400/15 text-emerald-300" : "bg-red-400/15 text-red-300"}`}>{d.verdict === "unverified" ? "unverified" : d.pass ? "pass" : "fail"}</span>
                 <JudgeBadge verdict={d.verdict} note={(d.data as { judge?: { note?: string } }).judge?.note} />
+                <RatingBadge rating={newest(d.ratings)} />
                 <Link href={listHref(d.tab, { pack: d.pack, kind: d.kind })} title={`all ${d.kind} assets in ${d.pack}`} className="rounded bg-hover px-1.5 text-dim hover:text-sky-300">{d.kind}</Link>
                 <span className="text-dim">games: {d.game ? d.game.split(",").map((g, i) => <span key={g}>{i > 0 && ","}<Link href={listHref(d.tab, { game: g.trim() })} className="hover:text-sky-300 hover:underline">{g.trim()}</Link></span>) : "-"}</span>
                 <span className="text-dim">{d.source === "audit" ? `audited ${d.auditedAt.slice(0, 16).replace("T", " ")}` : `listed from a directory scan ${d.auditedAt.slice(0, 10)} (no audit yet)`}</span>
@@ -145,6 +147,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
                 {x.last_changed && <span className="text-muted">changed {x.last_changed}</span>}
                 <nav className="ml-auto flex gap-3 text-sky-300"><a href="#model">Model</a><a href="#textures">Textures</a><a href="#animations">Animations</a><a href="#sounds">Sounds</a></nav>
             </div>
+            <AssetRating id={d.id} ratings={d.ratings} />
             {!!flags.length && <div className="mt-2 flex flex-wrap gap-1.5">{flags.map((f) => <span key={f.code} title={f.msg} className={`rounded px-1.5 py-0.5 text-[11px] ${sevCls(f.severity)}`}>{f.code}: {f.msg}</span>)}</div>}
 
             {x.map && (

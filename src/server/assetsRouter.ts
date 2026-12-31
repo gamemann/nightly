@@ -43,6 +43,11 @@ export const assetsRouter = router({
         const orderBy = input.sort === 'key' || input.sort === 'label' || input.sort === 'sort' ? [{ [input.sort]: input.dir }, { key: 'asc' as const }] : [{ sort: 'asc' as const }, { key: 'asc' as const }]
         return paged(await ctx.db.assetKind.findMany({ where, orderBy, skip: offsetOf(total, input), take: input.size }), total, input)
     }),
+    /** A person's 1-100 rating of one asset; every rating is kept, the newest per user counts. */
+    rate: procedure.input(z.object({ id: z.number().int(), rating: z.number().int().min(1).max(100), note: z.string().max(2000).default('') })).mutation(async ({ ctx, input }) => {
+        const a = await ctx.db.assetWeapon.findUniqueOrThrow({ where: { id: input.id }, select: { pack: true, weaponId: true } })
+        await ctx.db.assetRating.create({ data: { pack: a.pack, weaponId: a.weaponId, userId: ctx.viewer.id, userName: ctx.viewer.name || ctx.viewer.username, rating: input.rating, note: input.note.trim(), at: new Date().toISOString() } })
+    }),
     sourceAdd: procedure.input(sourceInput).mutation(({ input }) => assetsCli(['source', 'add', input.name, ...sourceArgs(input)])),
     sourceSet: procedure.input(sourceInput).mutation(({ input }) => assetsCli(['source', 'set', input.name, ...sourceArgs(input)])),
     sourceRm: procedure.input(z.object({ name, purge: z.boolean().optional() })).mutation(({ input }) => assetsCli(['source', 'rm', input.name, ...(input.purge ? ['--purge'] : [])])),
