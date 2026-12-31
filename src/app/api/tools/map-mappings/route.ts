@@ -1,0 +1,32 @@
+import { db } from "~/server/db"
+import { toolViewer } from "~/server/toolsServer"
+import { checkRow } from "../../../../../lib/map-mappings.mjs"
+
+export const dynamic = "force-dynamic"
+
+// POST form: save a map_mapping row (used by the next conversion), or delete one (action=delete&id). Redirects back to `back`.
+export async function POST(req: Request) {
+    const auth = await toolViewer(req, "tools.edit")
+    if ("deny" in auth) return auth.deny
+    const form = await req.formData()
+    const s = (k: string) => String(form.get(k) ?? "").trim()
+    const back = s("back").startsWith("/tools/maps/mappings") ? s("back") : "/tools/maps/mappings"
+    const done = () => new Response(null, { status: 303, headers: { Location: encodeURI(decodeURI(back)) } })
+    if (s("action") === "delete") {
+        const id = Number(s("id"))
+        if (!Number.isInteger(id)) return Response.json({ error: "bad id" }, { status: 400 })
+        await db.mapMapping.deleteMany({ where: { id } })
+        return done()
+    }
+    const scope = s("scope")
+    const key = { scope, game: scope === "global" ? "" : s("game"), map: scope === "map" ? s("map") : "", kind: s("kind"), original: s("original") }
+    const row = { ...key, matching: s("matching") === "pattern" ? "pattern" : "exact", replacement: s("replacement"), source: s("source"), url: s("url"), author: s("author"), licence: s("licence"), note: s("note") }
+    const bad = checkRow(row)
+    if (bad) return Response.json({ error: bad }, { status: 400 })
+    const tint = s("tint")
+    if (tint && !/^#?[0-9a-fA-F]{6}$/.test(tint)) return Response.json({ error: "tint must be a hex colour" }, { status: 400 })
+    const now = new Date().toISOString()
+    const set = { matching: row.matching, replacement: row.replacement, source: row.source, url: row.url, author: row.author, licence: row.licence, note: row.note, data: JSON.stringify(tint ? { tint } : {}), enabled: true, updatedAt: now, updatedBy: auth.viewer.username }
+    await db.mapMapping.upsert({ where: { scope_game_map_kind_original: key }, create: { ...key, ...set, createdAt: now }, update: set })
+    return done()
+}

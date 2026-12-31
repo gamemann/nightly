@@ -5,8 +5,8 @@ import type { Pin } from "./PictureViewer"
 type Hit = { x: number; y: number; z: number; nx: number; ny: number; nz: number }
 
 /** Orbit / zoom a .glb or .gltf. A click (not a drag) on the surface reports the 3D point and normal; pins are sprites. */
-export function ModelViewer({ url, pins, selected, onPlace, onSelect }: {
-    url: string; pins: Pin[]; selected: number | null; onPlace: (h: Hit) => void; onSelect: (id: number) => void
+export function ModelViewer({ url, pins, selected, onPlace, onSelect, hint = "drag to orbit · wheel to zoom · right-drag to pan · click the surface to pin a note" }: {
+    url: string; pins: Pin[]; selected: number | null; onPlace: (h: Hit) => void; onSelect: (id: number) => void; hint?: string
 }) {
     const host = useRef<HTMLDivElement | null>(null)
     const [state, setState] = useState<"loading" | "ready" | "error">("loading")
@@ -158,7 +158,7 @@ export function ModelViewer({ url, pins, selected, onPlace, onSelect }: {
         <div ref={host} className="relative h-full min-h-[50vh] w-full overflow-hidden rounded bg-black">
             {state !== "ready" && <div className="absolute inset-0 grid place-items-center text-[13px] text-muted">{state === "loading" ? "Loading model…" : "Could not load the model."}</div>}
             {tip && <div className="pointer-events-none absolute z-10 max-w-xs rounded bg-black/85 px-2 py-1 text-[12px] text-white" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
-            <div className="pointer-events-none absolute bottom-1.5 left-2 text-[11px] text-white/50">drag to orbit · wheel to zoom · right-drag to pan · click the surface to pin a note</div>
+            <div className="pointer-events-none absolute bottom-1.5 left-2 text-[11px] text-white/50">{hint}</div>
         </div>
     )
 }
