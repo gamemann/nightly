@@ -92,20 +92,30 @@ dev unzip -q -o "$base/dl/sim.zip" 'addons/gs_sim/*' -d "$tree"
 printf '%s %s%s\n' "$name" "$tag" "${GS_CAPTURE_ASSETS:+ with $(basename "$(dirname "$GS_CAPTURE_ASSETS")") assets}" | put "$tree/.capture_build"
 printf '%s\n' "$sim_tag" | put "$tree/addons/gs_sim/bin/.natives-linux-x86_64"
 
+# a release from before gs_audio played into Movie Maker recordings (it saw only the Dummy driver) would be recorded without
+# gunshots, footsteps and ambience
+sink="$tree/addons/gs_audio/sink/gs_audio_sink.gd"
+if dev test -f "$sink"; then
+    dev sed -i 's/^\treturn AudioServer.get_driver_name() != "Dummy"$/& or OS.has_feature("movie")/' "$sink"
+    dev grep -q 'has_feature("movie")' "$sink" || { echo "captures: $name $tag would be recorded without its sounds (gs_audio_sink.gd changed)" >&2; exit 1; }
+fi
+
 gh_ api "repos/$tools_repo/tarball/$tools_sha" | put "$base/dl/tools.tar.gz"
 dev tar -C "$base/tools-src" --strip-components=1 -xzf "$base/dl/tools.tar.gz"
 dev mkdir -p "$tree/addons/gs_game/tools" "$tree/tools" "$tree/screenshots/viewmodel"
 dev sh -c 'cp "$1"/gs_game_viewmodel* "$1"/gs_game_visual_qa*.sh "$1"/gs_game_import_ready.py "$2"/' sh \
     "$base/tools-src/addons/gs_game/tools" "$tree/addons/gs_game/tools"
 
+n=$(grep -c . <<< "$ids" || true)
+[[ $all != --all ]] || n=40
 if [[ $client == - ]]; then
     dev mkdir -p "$base/game-src"
     gh_ api "repos/$repo/tarball/main" | put "$base/dl/game.tar.gz"
     dev tar -C "$base/game-src" --strip-components=1 -xzf "$base/dl/game.tar.gz"
     dev sh -c 'cp "$1"/viewmodel_capture* "$1"/weapon_lab.gd "$2"/' sh "$base/game-src/tools" "$tree/tools"
+    # one game start per shard, so not twelve of them for a few weapons
+    dev sed -i "s/VM_SHARDS:-[0-9]*/VM_SHARDS:-$((n < 24 ? (n + 1) / 2 : 12))/" "$tree/tools/viewmodel_capture_shot.sh"
 else
-    n=$(grep -c . <<< "$ids" || true)
-    [[ $all != --all ]] || n=40
     shards=$((n / 10 + 1))
     put "$tree/tools/viewmodel_capture.sh" << EOF
 #!/usr/bin/env bash
@@ -158,8 +168,9 @@ if [[ $rc == 75 || $rc == 76 ]]; then
     exit 75
 fi
 # the run got to its end with no shard cut or crashed: a weapon it gave no clip is not in this release, so no second try
+# (a shard whose weapons are all unknown to the game exits 1 after "0 weapons done")
 log="$tree/screenshots/viewmodel/capture.log"
-if [[ $all != --all ]] && grep -q '^gs_game_viewmodel_shot.sh: [0-9]* clips' "$log" 2> /dev/null && ! grep -qE '^VMSHARD .* exit [1-9]' "$log"; then
+if [[ $all != --all ]] && grep -q '^gs_game_viewmodel_shot.sh: [0-9]* clips' "$log" 2> /dev/null && awk '/^VMSHARD .* exit [1-9]/ && last !~ /^WEAPON_LAB: 0 weapons done/ { bad = 1 } { last = $0 } END { exit bad }' "$log"; then
     note_try
     if grep -q '^gs_game_viewmodel_shot.sh: 0 clips' "$log"; then echo "captures: none of $(paste -sd, - <<< "$ids") is in $game $tag"; exit 0; fi
 fi
