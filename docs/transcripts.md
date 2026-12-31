@@ -16,3 +16,7 @@ CLI: `nightly transcript list|show|start|send|stop|refresh`.
 Extension points: `src/server/transcriptsAccess.ts` is the only seam to the account system (replace `getViewer`). Permissions used: transcripts.view, transcripts.viewAll, transcripts.run, nodes.use, agents.view.
 
 Known limits: in print mode a tool needing approval under the default permission mode is denied (live approval needs `--permission-prompt-tool stdio`); subagent files created after the last full ingest are found on the next full ingest.
+
+## Providers
+
+The viewer reads Claude Code, Codex, Gemini CLI and Qwen Code session files. Starting and continuing a conversation from the panel works with Claude Code only. OpenCode sessions kept in `opencode.db` are counted on the Usage tab but not shown here (the viewer reads files).

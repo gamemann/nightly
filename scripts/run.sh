@@ -1,29 +1,34 @@
 #!/usr/bin/env bash
-# The runner: one Claude Code run across a workspace (a directory of Git repositories).
+# The runner: one agent run (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode or your own command) across a workspace (a directory of Git repositories).
 # Started by `nightly exec` -- through `nightly tick` from the crontab, or Run now in the
 # panel -- which creates the Run row, streams this script's output into it, and closes the
 # run if the agent did not. What to do lives in the nightly database (items and prompts);
 # this script only decides whether to run, which repositories are safe to touch, and
-# launches Claude.
+# launches the schedule's provider.
 #
 # Use it as is, or as the starting point for your own:
 #   bin/nightly prompt set run.sh --file scripts/run.sh     # store it as the runner (Prompts)
 #   bin/nightly set-setting runner scripts/run.sh           # or run this file in place
 #
 # From `nightly exec`: NIGHTLY_RUN_ID, NIGHTLY_ROOT, NIGHTLY_SCHEDULE_NAME, NIGHTLY_PROMPT,
-# NIGHTLY_INSTRUCTIONS, NIGHTLY_MAX_TURNS, NIGHTLY_TRIGGER.
+# NIGHTLY_INSTRUCTIONS, NIGHTLY_MAX_TURNS, NIGHTLY_TRIGGER, NIGHTLY_PROVIDER, NIGHTLY_MODEL.
 #
 # Configuration (environment, or the repository's .env, which the CLI loads):
 #   NIGHTLY_WORKSPACE        the directory of repositories to work in (default: the parent of NIGHTLY_ROOT)
 #   NIGHTLY_REQUIRED_TOOLS   commands to warn about when missing (default: "git node npm")
 #   NIGHTLY_IDLE_MINUTES     a dirty repo counts as mid-edit if a dirty file changed this recently (default: 90)
 #   NIGHTLY_REPO_DEPTH       how deep under the workspace to look for repositories (default: 3)
-#   NIGHTLY_USAGE_SCRIPT     plan-usage check (default: scripts/claude-usage.sh); "off" disables it
+#   NIGHTLY_USAGE_SCRIPT     Claude plan-usage check (default: scripts/claude-usage.sh); "off" disables it
 #   NIGHTLY_SCOPE_HOOK       optional executable; whatever it prints is added to the scope note
-#   NIGHTLY_CLAUDE_BIN       the claude binary (default: claude)
-#   NIGHTLY_CLAUDE_ARGS      extra arguments for claude -p (e.g. "--model claude-opus-5-5")
-#   NIGHTLY_SKIP_PERMISSIONS "0" to run without --dangerously-skip-permissions (default: 1; an
+#   NIGHTLY_<CLI>_BIN        the binary, CLI = CLAUDE | CODEX | GEMINI | QWEN | OPENCODE
+#   NIGHTLY_<CLI>_ARGS       extra arguments for it (e.g. NIGHTLY_CLAUDE_ARGS="--effort high")
+#   NIGHTLY_CMD_<PROVIDER>   a command that replaces the above for one provider id (upper case, - as _),
+#                            and the only way to run a provider not listed here: it gets the prompt on
+#                            stdin and NIGHTLY_MODEL in its environment, e.g.
+#                            NIGHTLY_CMD_COPILOT='copilot -p "$(cat)" --allow-all-tools'
+#   NIGHTLY_SKIP_PERMISSIONS "0" to run without the CLI's auto-approve flag (default: 1; an
 #                            unattended run cannot answer permission prompts)
+# Max turns is enforced by Claude Code and Qwen Code only; the other CLIs have no flag for it.
 set -euo pipefail
 
 # Cron's PATH is bare and ~/.bashrc usually returns early when non-interactive.
@@ -38,13 +43,41 @@ MAX_TURNS="${NIGHTLY_MAX_TURNS:-400}"            # runaway guard only
 IDLE_MINUTES="${NIGHTLY_IDLE_MINUTES:-90}"
 REPO_DEPTH="${NIGHTLY_REPO_DEPTH:-3}"
 USAGE_SCRIPT="${NIGHTLY_USAGE_SCRIPT:-$ROOT/scripts/claude-usage.sh}"
-CLAUDE_BIN="${NIGHTLY_CLAUDE_BIN:-claude}"
-# Which Claude account this run uses, fixed for the whole run (the prompt cache is per account).
-# With one account claude-acct prints nothing and this changes nothing. Set up with `nightly account`.
-if command -v claude-acct >/dev/null 2>&1; then eval "$(CLAUDE_ACCT_ENV=$ROOT/.env claude-acct env 2>/dev/null)" || true; fi
+PROVIDER="${NIGHTLY_PROVIDER:-claude-code}"
+MODEL="${NIGHTLY_MODEL:-}"
+key=$(printf '%s' "$PROVIDER" | tr 'a-z.-' 'A-Z__')
+cmd_var="NIGHTLY_CMD_$key"
+CUSTOM_CMD="${!cmd_var:-}"
+# FORMAT: how the result is read back; "text" streams straight into the run's log.
+case "$PROVIDER" in
+  claude-code) CLI=CLAUDE;   FORMAT=claude; AUTO=(--dangerously-skip-permissions) ;;
+  openai)      CLI=CODEX;    FORMAT=codex;  AUTO=(--dangerously-bypass-approvals-and-sandbox) ;;
+  gemini)      CLI=GEMINI;   FORMAT=gemini; AUTO=(--approval-mode=yolo) ;;
+  qwen)        CLI=QWEN;     FORMAT=qwen;   AUTO=(--yolo) ;;
+  opencode)    CLI=OPENCODE; FORMAT=text;   AUTO=(--auto) ;;
+  *)           CLI="";       FORMAT=text;   AUTO=() ;;
+esac
+if [ -n "$CUSTOM_CMD" ]; then
+  FORMAT=text; AGENT_BIN=bash
+elif [ -n "$CLI" ]; then
+  bin_var="NIGHTLY_${CLI}_BIN"; args_var="NIGHTLY_${CLI}_ARGS"
+  default_bin="${CLI,,}"
+  AGENT_BIN="${!bin_var:-$default_bin}"
+  [ "$CLI" != OPENCODE ] || PATH="$PATH:$HOME/.opencode/bin"
+  read -r -a EXTRA_ARGS <<< "${!args_var:-}"
+  [ "${NIGHTLY_SKIP_PERMISSIONS:-1}" = "0" ] || EXTRA_ARGS+=("${AUTO[@]}")
+else
+  echo "Error: no runner for provider \"$PROVIDER\". Set $cmd_var to a command that reads the prompt on stdin."
+  exit 1
+fi
+if [ "$PROVIDER" = claude-code ]; then
+  # Which Claude account this run uses, fixed for the whole run (the prompt cache is per account).
+  # With one account claude-acct prints nothing and this changes nothing. Set up with `nightly account`.
+  if command -v claude-acct >/dev/null 2>&1; then eval "$(CLAUDE_ACCT_ENV=$ROOT/.env claude-acct env 2>/dev/null)" || true; fi
+else
+  USAGE_SCRIPT=off   # the plan-usage check reads Claude limits only
+fi
 read -r -a REQUIRED_TOOLS <<< "${NIGHTLY_REQUIRED_TOOLS:-git node npm}"
-read -r -a EXTRA_ARGS <<< "${NIGHTLY_CLAUDE_ARGS:-}"
-[ "${NIGHTLY_SKIP_PERMISSIONS:-1}" = "0" ] || EXTRA_ARGS+=(--dangerously-skip-permissions)
 # `claude -p` stops waiting for background tasks after 600 s by default and kills them, which
 # cuts a run off mid-item with its work uncommitted. An hour: long enough for a long test
 # suite, still finite so a hung task cannot hold the machine all day.
@@ -64,7 +97,7 @@ offload_ssh "touch $PREFER_SENTINEL"
 missing=()
 for t in "${REQUIRED_TOOLS[@]}"; do command -v "$t" >/dev/null 2>&1 || missing+=("$t"); done
 [ "${#missing[@]}" -eq 0 ] || echo "Warning: not on PATH, work needing them will be skipped: ${missing[*]}"
-command -v "$CLAUDE_BIN" >/dev/null 2>&1 || { echo "Error: $CLAUDE_BIN is not on PATH."; exit 1; }
+command -v "$AGENT_BIN" >/dev/null 2>&1 || { echo "Error: $AGENT_BIN is not on PATH."; exit 1; }
 [ -d "$WORKSPACE_DIR" ] || { echo "Error: workspace $WORKSPACE_DIR does not exist (NIGHTLY_WORKSPACE)."; exit 1; }
 
 PROMPT_TEXT=$("$NIGHTLY" prompt show "$PROMPT_NAME") || { echo "Error: no prompt named $PROMPT_NAME (add it under Prompts)."; exit 1; }
@@ -144,30 +177,36 @@ fi
 
 RESULT_FILE=$(mktemp -t "nightly-run-$RUN_ID.XXXXXX.json")
 trap 'rm -f "$RESULT_FILE"; offload_ssh "rm -f $PREFER_SENTINEL"' EXIT
-echo "Starting $CLAUDE_BIN (prompt $PROMPT_NAME, max $MAX_TURNS turns)"
+echo "Starting ${CUSTOM_CMD:+$cmd_var for }$PROVIDER${MODEL:+ ($MODEL)} (prompt $PROMPT_NAME, max $MAX_TURNS turns)"
+model_args=(); [ -z "$MODEL" ] || model_args=(--model "$MODEL")
 status=0
-"$CLAUDE_BIN" -p "$PROMPT_TEXT$scope" \
-  --output-format json \
-  --max-turns "$MAX_TURNS" \
-  "${EXTRA_ARGS[@]}" \
-  > "$RESULT_FILE" < /dev/null || status=$?   # stderr stays on ours, so it reaches the run's log
+# stderr stays on ours, so it reaches the run's log.
+if [ -n "$CUSTOM_CMD" ]; then
+  NIGHTLY_MODEL="$MODEL" bash -c "$CUSTOM_CMD" <<< "$PROMPT_TEXT$scope" || status=$?
+else
+  case "$PROVIDER" in
+    claude-code)
+      "$AGENT_BIN" -p "$PROMPT_TEXT$scope" --output-format json --max-turns "$MAX_TURNS" \
+        "${model_args[@]}" "${EXTRA_ARGS[@]}" > "$RESULT_FILE" < /dev/null || status=$? ;;
+    openai)
+      "$AGENT_BIN" exec --json --skip-git-repo-check "${model_args[@]}" "${EXTRA_ARGS[@]}" - \
+        > "$RESULT_FILE" <<< "$PROMPT_TEXT$scope" || status=$? ;;
+    gemini)
+      "$AGENT_BIN" -p "$PROMPT_TEXT$scope" -o json "${model_args[@]}" "${EXTRA_ARGS[@]}" \
+        > "$RESULT_FILE" < /dev/null || status=$? ;;
+    qwen)
+      QWEN_CODE_SUPPRESS_YOLO_WARNING=1 "$AGENT_BIN" -p "$PROMPT_TEXT$scope" --output-format json \
+        --max-session-turns "$MAX_TURNS" "${model_args[@]}" "${EXTRA_ARGS[@]}" > "$RESULT_FILE" < /dev/null || status=$? ;;
+    opencode)
+      # --standalone: a private server in this run's process group, so Stop ends it too.
+      "$AGENT_BIN" run --standalone "${model_args[@]}" "${EXTRA_ARGS[@]}" "$PROMPT_TEXT$scope" < /dev/null || status=$? ;;
+  esac
+fi
 
-# Claude's final message goes into the run's log; turns, minutes and cost into its columns.
-RESULT_FILE="$RESULT_FILE" python3 - <<'PY'
-import json, os
-raw = open(os.environ["RESULT_FILE"], errors="replace").read()
-try:
-    data = json.loads(raw)
-except ValueError:
-    data = None
-if data is None:
-    print("--- no JSON result: the run was killed before it could report ---")
-    print(raw[-4000:])
-else:
-    print(data.get("result") or "(no final message)")
-    minutes = int(data.get("duration_ms") or 0) // 60000
-    print(f"--- turns {data.get('num_turns','?')} | minutes {minutes} | stop {data.get('subtype') or data.get('stop_reason') or '?'} ---")
-    print("::nightly-meta " + json.dumps({"turns": data.get("num_turns"), "minutes": minutes, "costUsd": data.get("total_cost_usd")}))
-PY
-echo "--- claude exit=$status; skipped: ${skipped[*]:-none} ---"
+[ "$FORMAT" != text ] || echo   # the closing line starts on its own line
+# The final message goes into the run's log; turns, minutes and cost into its columns.
+if [ "$FORMAT" != text ]; then
+  node --no-warnings "$ROOT/scripts/run-result.mjs" "$FORMAT" "$RESULT_FILE" || { [ "$status" -ne 0 ] || status=1; }
+fi
+echo "--- $PROVIDER exit=$status; skipped: ${skipped[*]:-none} ---"
 exit "$status"

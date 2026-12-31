@@ -84,6 +84,7 @@ Docker-only variables (`NIGHTLY_PORT`, `NIGHTLY_BIND`, `NIGHTLY_CLICKHOUSE_*`, `
 | Jobs | `jobMaxWaitS` | 1200 | Seconds a scheduled job may queue for a `heavy` slot; a job that gives up is recorded as skipped. `0` = no limit. |
 | Releases | `releasesRoots` | none (set a colon-separated list) | Repos whose `v*.*.*` tags `releases sync` imports. |
 | Feeds | `webProbeTargets`, `contentWeaponPacks` | none | Probe targets and weapon packs, set per workspace. |
+| Feeds | `contentScanSeconds` | 30 | Seconds between incremental weapon-pack scans while the panel runs (`0` = off). |
 | Agents | `agentLeftHours`, `agentSourceCmd`, `agentSourceFile` | 12, none, none | Stale-agent cutoff and the unregistered-agent source. |
 | Maps | `mapConverterPath`, `mapCompiler`, `mapOriginalRoots` | none | See [map converter](map-converter.md). |
 | Uploads | `uploadMaxMb`, `uploadMaxMb.<type>` | see Settings | Size limits for asset and map uploads (0 = unlimited). |

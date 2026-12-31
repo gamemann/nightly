@@ -107,6 +107,7 @@ The text below is `nightly help` verbatim.
   playtest import-perf                          every perf run with bots becomes a bot playtest (history; idempotent)
   playtest list|add|edit|delete|summary --game G [--build B] [--tester T] [--rating 1-5] [--tags a,b] [--text T]
   content scan [--packs game=dir,...]            read the weapon definitions of each game's weapon pack (setting contentWeaponPacks) into stats: damage, max_range, spread, magazine, fire_rate_rpm; bands are never invented
+  content tick                                  one incremental pass: re-read only weapon files that changed, longest-unchecked directory first (the panel runs it every contentScanSeconds)
   content list|add|edit|delete|summary --game G --name N --metric M --value V [--category C] [--min N] [--max N]     balance stats; outside [min,max] opens a finding
   feed add <kind> <file|->                      ingest one JSON record or an array (HTTP: POST /api/ingest/<kind> with Authorization: Bearer <perf token>)
   gates sync --kind perf|visual|netchaos --game G [--file qa.json|-]    open/close one RSI finding per failing check of a gate result

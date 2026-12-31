@@ -24,6 +24,7 @@ import * as ASC from '../lib/assets-cli.mjs'
 import * as TH from '../lib/assets-thumbs.mjs'
 import * as PKR from '../lib/assets-packrules.mjs'
 import * as RSI from '../lib/rsi.mjs'
+import { MODEL_RE, normProvider } from '../lib/providers.mjs'
 import * as RF from '../lib/rsi-flags.mjs'
 import * as RG from '../lib/rsi-group.mjs'
 import * as US from '../lib/usage-store.mjs'
@@ -121,7 +122,7 @@ const HELP = `nightly -- the nightly run's to-do database (${S.DB_PATH})
   prompt rename <old> <new> [--kind script]     keep history and schedule links; a script is a job (no agent)
 
   schedule list                                 when the runner starts
-  schedule add <name> --cron "m h d M w" --prompt <name> [--disable]   create or update a schedule (a job is a script prompt)
+  schedule add <name> --cron "m h d M w" --prompt <name> [--provider id] [--model m] [--disable]   create or update a schedule (a job is a script prompt)
   assets event-attach                           re-resolve every audited row's event sounds (event tables, class tables, stock folder) without a new audit
   assets anim-attach                            fill baked animation rows from each model's .anim.json sidecar
   assets migrate                                create the assets (RSI) table (backs up the database to data/backup/ first)
@@ -544,9 +545,17 @@ function cmdSchedule() {
         if (!cron || !pr) die('schedule add <name> --cron "m h d M w" --prompt <name>')
         const err = cronError(cron); if (err) die(`bad cron: ${err}`)
         if (!P.get(db, pr)) die(`no prompt "${pr}" (nightly prompt set ${pr} --kind script)`)
+        const model = opt.model === undefined ? null : String(opt.model)
+        if (model !== null && !MODEL_RE.test(model)) die(`bad model "${model}"`)
+        // Only what was passed changes: re-adding a schedule keeps its provider and model.
+        const setAgent = (id) => {
+            if (opt.provider !== undefined) db.prepare('UPDATE Schedule SET provider = ? WHERE id = ?').run(normProvider(opt.provider), id)
+            if (model !== null) db.prepare('UPDATE Schedule SET model = ? WHERE id = ?').run(model, id)
+        }
         const old = db.prepare('SELECT id FROM Schedule WHERE name = ? COLLATE NOCASE').get(name)
-        if (old) { db.prepare("UPDATE Schedule SET cron = ?, prompt = ?, enabled = ?, updatedAt = ? WHERE id = ?").run(cron, pr, opt.disable ? 0 : 1, new Date().toISOString(), old.id); return out({ id: old.id }, () => `updated schedule ${old.id} ${name}`) }
+        if (old) { db.prepare("UPDATE Schedule SET cron = ?, prompt = ?, enabled = ?, updatedAt = ? WHERE id = ?").run(cron, pr, opt.disable ? 0 : 1, new Date().toISOString(), old.id); setAgent(old.id); return out({ id: old.id }, () => `updated schedule ${old.id} ${name}`) }
         const r = db.prepare("INSERT INTO Schedule (name, cron, prompt, enabled, createdAt, updatedAt) VALUES (?,?,?,?,?,?)").run(name, cron, pr, opt.disable ? 0 : 1, new Date().toISOString(), new Date().toISOString())
+        setAgent(Number(r.lastInsertRowid))
         return out({ id: Number(r.lastInsertRowid) }, () => `added schedule ${r.lastInsertRowid} ${name} (${cron} -> ${pr})`)
     }
     if (sub !== 'list') die('schedule list|add')

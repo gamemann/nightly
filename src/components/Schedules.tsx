@@ -1,4 +1,5 @@
 'use client'
+import { PROVIDER_LIST, providerOf } from '../lib/providers'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -213,6 +214,26 @@ function ScheduleCard({ s, paused, onStarted }: { s: Schedule; paused: boolean; 
                                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                             <datalist id={`prompts-${s.id}`}>{(prompts.data ?? []).map((p) => <option key={p} value={p} />)}</datalist>
                         </label>
+                        {!isJob && (
+                            <>
+                                <label className="grid gap-1">
+                                    <span className="label">Provider</span>
+                                    {/* a model name belongs to one provider, so switching clears it */}
+                                    <select className="input w-44" value={s.provider} onChange={(e) => save({ provider: e.target.value, model: '' })}>
+                                        {!PROVIDER_LIST.some((p) => p.id === s.provider) && <option value={s.provider}>{s.provider}</option>}
+                                        {PROVIDER_LIST.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                                    </select>
+                                </label>
+                                <label className="grid gap-1">
+                                    <span className="label">Model</span>
+                                    <input className="input w-56 font-mono" list={`models-${s.id}`} defaultValue={s.model} key={`${s.provider}:${s.model}`} spellCheck={false} placeholder="CLI default"
+                                        onBlur={(e) => e.target.value.trim() !== s.model && save({ model: e.target.value.trim() })}
+                                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+                                    <datalist id={`models-${s.id}`}>{providerOf(s.provider).models.filter(Boolean).map((m) => <option key={m} value={m} />)}</datalist>
+                                    {err.model && <span className="text-red-300">{err.model.join(' ')}</span>}
+                                </label>
+                            </>
+                        )}
                         <label className="grid gap-1">
                             <span className="label">Max turns</span>
                             <input type="number" min={1} max={5000} defaultValue={s.maxTurns} key={s.maxTurns} className="input w-24"

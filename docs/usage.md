@@ -11,7 +11,7 @@ The Usage page and the plan-usage check. Back to the [README](../README.md#usage
 - **Transcripts on another host than the DB**: `scripts/usage-ship.sh` (hourly cron, as the user that reads the transcripts) ingests into a scratch DB under `~/.cache/nightly-usage`, runs `nightly usage export --since <watermark>` (JSON lines of counted rows, no text) and pipes it in chunks into `nightly usage import` (forwarded to the DB host; upsert by id, pushes to ClickHouse like ingest). Needs `usage import` deployed on the DB host.
 - **CLI**: `nightly usage ingest|summary|top <dim>|cost|insights|status|ch-setup`, all with `--json`.
 - **ClickHouse**: `docker compose up -d clickhouse` (pinned official image, named volume, healthcheck, bound to 127.0.0.1 by default; credentials come from `.env`, see `.env.example`; `deploy/clickhouse/schema.sql` creates the database and `ReplacingMergeTree` tables on first start). Then set `usageChEnabled=true` (and `usageChUrl`, `usageChDb`, `usageChUser`) in Settings or the tab's settings box; the password is read from the environment variable named by `usageChPasswordEnv` (default `NIGHTLY_CLICKHOUSE_PASSWORD`) and is never stored or printed. Rows go over the HTTP interface in batches; a failed push never fails the ingest and stays queued for the next one. `usage ingest --resync` re-sends everything. Without Docker, a native ClickHouse server works the same: create the user named by `usageChUser` with that password and grant it ALL on the database (`CREATE USER ... IDENTIFIED BY ...; GRANT ALL ON nightly_usage.* TO ...`), then run `nightly usage ch-setup`. `npm test` also runs a live parity test (same numbers from ClickHouse and sqlite) when a server answers; it uses a scratch database it drops, so the user also needs `GRANT ALL ON nightly_usage_test_*.*`, and skips otherwise.
-- **Settings** (database, editable in the tab): `usageDirs` (comma or newline list, default `~/.claude/projects`, env `NIGHTLY_USAGE_DIRS`), `usageProjectMode` (`basename` | `hash` | `none`: how the project label is derived from the working directory), `usageAutoIngestMinutes`, `usagePollMin` (a repeated wait-and-check call within this many minutes counts as polling, default 8), `usageBigResultTokens` (default 8000), `usagePrices`.
+- **Settings** (database, editable in the tab): `usageDirs` (comma or newline list, `provider=dir` allowed; blank = each provider's default, see Providers below; env `NIGHTLY_USAGE_DIRS`), `usageProjectMode` (`basename` | `hash` | `none`: how the project label is derived from the working directory), `usageAutoIngestMinutes`, `usagePollMin` (a repeated wait-and-check call within this many minutes counts as polling, default 8), `usageBigResultTokens` (default 8000), `usagePrices`.
 - **Prices are estimates.** `usagePrices` is a JSON table of USD per million tokens by model-name substring (`*` is the fallback), edited in the tab. The defaults are generic placeholders; set your own. Dollar figures are not a bill. Tool-result sizes are estimated from text length (about 3.5 characters per token, a flat 1200 per image).
 - **Privacy**: only counts, ids, tool names, model, branch and the project label are stored. No message, prompt, file or tool-result text is kept; with `usageProjectMode=none` not even the project name. Nightly's own scheduled runs (turns, minutes, recorded cost) are listed next to the transcript data.
 - **Tables** (`usage_*`) are created by `nightly usage ingest`, outside the Prisma schema, so `prisma db push` does not manage them.
@@ -37,3 +37,17 @@ Claude Code has no documented way to read plan usage outside its interactive `/u
 ## Task time
 
 `/usage/tasks` (CLI `nightly usage tasks [--days N]`) shows count, median and p90 ("slowest 10%") active minutes per task type, plus totals per map or Nightly item. The ingest writes one `usage_task` row per subagent from its `meta.json` description; the hourly `scripts/usage-ship.sh` ships it with the other rows, and the first run after an upgrade fills in every transcript still on disk. Only the description, type, key and queue-wait numbers move; the prompt is read to find a key and dropped. Active time leaves out gaps after a waiting call (sleep, Monitor), gaps over `usageIdleGapMin` and `heavy` queue waits. After changing the typing rules, run `usage ingest --full` against the scratch DB and reset the ship watermark. Update the panel host before the host that ships: an older import rejects the new table.
+
+## Providers
+
+`nightly usage ingest` reads each provider's own session files. Add other directories with `usageDirs` as `provider=dir`.
+
+| Provider | Default location |
+| --- | --- |
+| `claude-code` | `~/.claude/projects` |
+| `openai` (Codex) | `~/.codex/sessions` |
+| `gemini` | `~/.gemini/tmp` |
+| `qwen` | `~/.qwen/tmp`, `~/.qwen/projects` |
+| `opencode` | `~/.local/share/opencode` (`opencode.db`, or the older message files) |
+
+A model without a known price is listed as unpriced; add it in `usagePrices`.

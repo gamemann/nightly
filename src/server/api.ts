@@ -1,3 +1,4 @@
+import { MODEL_RE } from '../lib/providers'
 import { feedRouter } from './feedRouter'
 import { toolsRouter } from './toolsRouter'
 import { execFile } from 'node:child_process'
@@ -364,6 +365,8 @@ const scheduleInput = z.object({
     instructions: z.string(),
     maxTurns: z.number().int().min(1).max(5000),
     allowOverlap: z.boolean(),
+    provider: z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/, 'a provider id'),
+    model: z.string().trim().regex(MODEL_RE, 'a model name'),
 })
 
 const scheduleRouter = router({

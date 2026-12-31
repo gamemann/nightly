@@ -14,6 +14,9 @@ export type ProviderInfo = {
 
 export const DEFAULT_PROVIDER: ProviderId = 'claude-code'
 
+/** Same rule as lib/providers.mjs: never starts with '-'; empty = the CLI's own default. */
+export const MODEL_RE = /^(|[A-Za-z0-9][\w.:/@#\[\]-]{0,127})$/
+
 export const PROVIDERS: Record<string, ProviderInfo> = {
     'claude-code': {
         id: 'claude-code', label: 'Claude Code', usage: 'detailed', exposesUsage: true,
@@ -29,6 +32,19 @@ export const PROVIDERS: Record<string, ProviderInfo> = {
         id: 'openai', label: 'OpenAI (Codex)', usage: 'optional', exposesUsage: true,
         models: ['', 'gpt-5', 'gpt-5-codex', 'o3'], efforts: ['low', 'medium', 'high'], modes: ['default', 'bypass'],
     },
+    gemini: {
+        id: 'gemini', label: 'Gemini CLI', usage: 'detailed', exposesUsage: true,
+        models: ['', 'pro', 'flash', 'gemini-3.1-pro-preview', 'gemini-3.8-flash'], efforts: [], modes: ['default', 'bypass'],
+    },
+    qwen: {
+        id: 'qwen', label: 'Qwen Code', usage: 'detailed', exposesUsage: true,
+        models: ['', 'qwen3-coder-plus'], efforts: [], modes: ['default', 'bypass'],
+    },
+}
+
+const ALIASES: Record<string, ProviderId> = {
+    claude: 'claude-code', anthropic: 'claude-code', codex: 'openai', 'openai-codex': 'openai',
+    'gemini-cli': 'gemini', google: 'gemini', 'qwen-code': 'qwen',
 }
 
 export const PROVIDER_LIST: ProviderInfo[] = Object.values(PROVIDERS)
@@ -36,8 +52,7 @@ export const PROVIDER_LIST: ProviderInfo[] = Object.values(PROVIDERS)
 export function providerOf(id?: string | null): ProviderInfo {
     const pid = String(id || '').trim().toLowerCase()
     if (PROVIDERS[pid]) return PROVIDERS[pid]
-    if (pid === 'claude' || pid === 'anthropic') return PROVIDERS['claude-code']
-    if (pid === 'codex' || pid === 'openai-codex') return PROVIDERS.openai
+    if (ALIASES[pid]) return PROVIDERS[ALIASES[pid]]
     if (!pid) return PROVIDERS[DEFAULT_PROVIDER]
     return { id: pid, label: pid, usage: 'unknown', exposesUsage: false, models: [''], efforts: ['low', 'medium', 'high'], modes: ['default', 'bypass'] }
 }

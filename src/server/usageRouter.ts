@@ -3,6 +3,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { TRPCError } from '@trpc/server'
 import { z } from 'zod'
+import { swrCache } from '../../lib/swr.mjs'
 import { chConfig, chPing, chQuery, publicConfig } from '../../lib/usage-ch.mjs'
 import { type Backend, breakdown, insights, series, sessions, totals } from '../../lib/usage-query.mjs'
 import { parsePrices } from '../../lib/usage-price.mjs'
@@ -26,15 +27,10 @@ export async function usageIngest(args: string[] = []) {
     }
 }
 
-const cache = new Map<string, { at: number; v: unknown }>()
-async function cached<T>(key: string, fn: () => Promise<T>, ttl = 10_000): Promise<T> {
-    const hit = cache.get(key)
-    if (hit && Date.now() - hit.at < ttl) return hit.v as T
-    const v = await fn()
-    cache.set(key, { at: Date.now(), v })
-    if (cache.size > 200) cache.clear()
-    return v
-}
+// Usage aggregates scan hundreds of thousands of rows: answer from the last result and refresh it behind the response.
+const cache = swrCache({ staleMs: 30 * 60_000 })
+const pings = swrCache({ staleMs: 0 })   // never stale: an old "ClickHouse is up" would skip the SQLite fallback
+const cached = <T>(key: string, fn: () => Promise<T>, ttl = 30_000) => cache.get(key, fn, ttl) as Promise<T>
 
 type Ctx = { db: import('../../generated/prisma/client').PrismaClient }
 async function settings(ctx: Ctx) {
@@ -49,7 +45,7 @@ async function backend(ctx: Ctx, source: 'auto' | 'sqlite' | 'ch') {
     const cfg = chConfig((k) => s[k] ?? null)
     if (source !== 'sqlite' && cfg.enabled) {
         try {
-            await cached('ping', () => chPing(cfg, { timeoutMs: 3000 }), 15_000)
+            await pings.get('ping', () => chPing(cfg, { timeoutMs: 3000 }), 15_000)
             const be: Backend = { dialect: 'ch', db: cfg.db, q: (sql) => chQuery(cfg, sql, { timeoutMs: 20_000 }) }
             return { be, kind: 'ch' as const, s, cfg, chError: null as string | null }
         } catch (e) {
@@ -149,8 +145,8 @@ export const usageRouter = router({
         return { total, byDay }
     }),
     ingest: procedure.input(z.object({ full: z.boolean().default(false) }).default({ full: false })).mutation(async ({ input }) => {
-        cache.clear()
-        return usageIngest(input.full ? ['--full'] : [])
+        try { return await usageIngest(input.full ? ['--full'] : []) }
+        finally { cache.clear() }   // after the write: a refresh started meanwhile must not be kept
     }),
     /** Validates before saving so a typo cannot break every chart. */
     setPrices: procedure.input(z.object({ json: z.string() })).mutation(async ({ ctx, input }) => {
