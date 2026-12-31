@@ -44,6 +44,19 @@ The viewer toolbar has fly or orbit navigation, toggles for collision, triggers 
 
 A map belongs to the pack (source) it was scanned from. `nightly project map` links packs and their maps to projects; the list and CLI can be filtered by pack.
 
+## Mappings
+
+Maps > Mappings (`/tools/maps/mappings`) lists every texture, material, model, sound, sky and entity of the converted maps with what replaced it, and shows, plays or turns the two side by side. Mappings added there go to the `map_mapping` table, which the converter reads (`--mappings-db`); the order is map, game, global, then the converter's JSON rules. The next conversion uses them.
+
+The list comes from the converter's reports. Make a bundle on the machine that has the maps, copy it to the machine with the database, and load it:
+
+```
+node --no-warnings bin/nightly.mjs map-mappings reports <maps repo...> --out DIR --converter DIR --original-roots D,.. --basegame DIR
+node --no-warnings bin/nightly.mjs map-mappings ingest DIR
+```
+
+`reports` writes the reports, the original sounds (from the BSP pakfiles and the game archives) and the stand-in sounds and models, and lists in `bundle.json` what it could not find. `ingest` refuses an incomplete copy, can be run again, and leaves the mappings added in the panel alone. The bundle holds original game content: keep it out of git and off public hosts. The panel serves it to signed-in viewers with `tools.view` only.
+
 ## RSI findings
 
 Map audits raise flags (for example `MAP_UNTEXTURED`, `MAP_NO_COLLISION`, `MAP_HULLS_ONLY`) that become findings in the `models`/maps domain of the [RSI board](assets.md#rsi-findings-and-fixes); they close as remeasured once a later audit no longer raises them.

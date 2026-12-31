@@ -1045,7 +1045,8 @@ if (!cmd || opt.help || cmd === 'help') {
 
 let db
 try {
-    db = S.open()
+    // the bundle is made on the machine with the maps, which need not have a database
+    if (cmd !== 'map-mappings' || pos[0] !== 'reports') db = S.open()
     const table = { list: cmdList, ls: cmdList, show: cmdShow, add: cmdAdd, set: cmdSet, note: cmdNote, attach: cmdAttach, attachments: cmdAttachments, review: cmdReview, reviews: cmdReview, checks: cmdChecks,
         checked: cmdChecked, run: cmdRun, get: cmdGet, 'set-setting': cmdSetSetting, brief: cmdBrief,
         prompt: cmdPrompt, prompts: cmdPrompt, schedule: cmdSchedule, schedules: cmdSchedule, tick: cmdTick, start: cmdStart, exec: cmdExec, agent: cmdAgent, account: cmdAccount, accounts: cmdAccount, transcript: cmdTranscript, transcripts: cmdTranscript, perf: cmdPerf, assets: cmdAssets, rsi: cmdRsi, usage: cmdUsage, loc: () => runLocCommand({ db, pos, opt, out, die }) }

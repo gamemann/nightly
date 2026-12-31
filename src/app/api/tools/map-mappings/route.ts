@@ -1,6 +1,6 @@
 import { db } from "~/server/db"
 import { toolViewer } from "~/server/toolsServer"
-import { checkRow } from "../../../../../lib/map-mappings.mjs"
+import { checkRow, rowData } from "../../../../../lib/map-mappings.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -24,10 +24,13 @@ export async function POST(req: Request) {
     const row = { ...key, matching: s("matching") === "pattern" ? "pattern" : "exact", replacement: s("replacement"), source: s("source"), url: s("url"), author: s("author"), licence: s("licence"), note: s("note") }
     const bad = checkRow(row)
     if (bad) return Response.json({ error: bad }, { status: 400 })
-    const tint = s("tint")
-    if (tint && !/^#?[0-9a-fA-F]{6}$/.test(tint)) return Response.json({ error: "tint must be a hex colour" }, { status: 400 })
+    const where = { scope_game_map_kind_original: key }
+    const before = await db.map_mapping.findUnique({ where, select: { data: true } })
+    let data: string
+    // the form shows the tint only: what else the row carries (a class's component, a material's water) stays
+    try { data = rowData(key.kind, before?.data, { tint: s("tint"), replacement: row.replacement }) } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }) }
     const now = new Date().toISOString()
-    const set = { matching: row.matching, replacement: row.replacement, source: row.source, url: row.url, author: row.author, licence: row.licence, note: row.note, data: JSON.stringify(tint ? { tint } : {}), enabled: 1, updatedAt: now, updatedBy: auth.viewer.username }
-    await db.map_mapping.upsert({ where: { scope_game_map_kind_original: key }, create: { ...key, ...set, createdAt: now }, update: set })
+    const set = { matching: row.matching, replacement: row.replacement, source: row.source, url: row.url, author: row.author, licence: row.licence, note: row.note, data, updatedAt: now, updatedBy: auth.viewer.username }
+    await db.map_mapping.upsert({ where, create: { ...key, ...set, enabled: 1, createdAt: now }, update: set })
     return done()
 }

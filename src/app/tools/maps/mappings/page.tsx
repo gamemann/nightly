@@ -3,7 +3,7 @@ import { MapPropPreview } from "~/components/tools/MapPropPreview"
 import { LinkTabs } from "~/components/shell/ui"
 import { allowed } from "~/lib/nav"
 import { getViewer } from "~/server/auth"
-import { groups, packs, PAGE, panelRows, usedBy, type Filter, type Group, type Key } from "~/server/mapMappings"
+import { group, groups, packs, PAGE, pageNo, panelRows, panelRowsFor, usedBy, type Filter, type Group, type Key } from "~/server/mapMappings"
 import { guard } from "~/server/pageGuard"
 import { EDIT_KIND_OF, EDIT_KINDS, LICENCES, SCOPES, USE_KINDS } from "../../../../../lib/map-mappings.mjs"
 
@@ -17,6 +17,7 @@ const gameOf = (pack: string) => pack.replace(/-maps$/, "")
 const previewUrl = (type: string, side: string, k: Key) => `/api/tools/map-mappings/preview?${new URLSearchParams({ type, side, ...k })}`
 const soundUrl = (side: string, name: string) => `/api/tools/map-mappings/sound?${new URLSearchParams({ side, name })}`
 const isImage = (kind: string) => kind === "texture" || kind === "material"
+const tintOf = (data?: string) => { try { return String((JSON.parse(data ?? "{}") as { tint?: string }).tint ?? "") } catch { return "" } }
 type PanelRow = Awaited<ReturnType<typeof panelRows>>[number]
 
 /** Maps > Mappings: what every converted map replaced with what, side by side, and the rows the next conversion uses. */
@@ -35,7 +36,7 @@ export default async function MappingsPage({ searchParams }: { searchParams: Pro
             <div className="mx-auto max-w-6xl space-y-4 px-6 py-4 max-md:px-3">
                 {original
                     ? <Detail k={{ kind: one(p, "kind"), original, replacement: one(p, "replacement") }} canEdit={canEdit} />
-                    : <List filter={filter} page={Math.max(1, Number(one(p, "page")) || 1)} canEdit={canEdit} />}
+                    : <List filter={filter} page={pageNo(one(p, "page"))} canEdit={canEdit} />}
             </div>
         </div>
     )
@@ -60,7 +61,7 @@ async function List({ filter, page, canEdit }: { filter: Filter; page: number; c
                     <thead><tr>{["Kind", "Original", "Replacement", "Rule", "Licence", "Maps", "Uses"].map((h) => <th key={h} className="text-left">{h}</th>)}</tr></thead>
                     <tbody>
                         {rows.map((r) => <Line key={`${r.kind}|${r.original}|${r.replacement}`} r={r} />)}
-                        {!rows.length && <tr><td colSpan={7} className="text-muted">Nothing matches. Fill the tab with `nightly map-mappings backfill`.</td></tr>}
+                        {!rows.length && <tr><td colSpan={7} className="text-muted">Nothing matches. Fill the tab with `nightly map-mappings ingest`.</td></tr>}
                     </tbody>
                 </table>
             </div>
@@ -95,10 +96,9 @@ function Line({ r }: { r: Group }) {
 }
 
 async function Detail({ k, canEdit }: { k: Key; canEdit: boolean }) {
-    const [used, panel, found] = await Promise.all([usedBy(k), panelRows({ kind: EDIT_KIND_OF[k.kind as keyof typeof EDIT_KIND_OF] ?? k.kind, original: k.original }), groups({ kind: k.kind, q: k.original }, 1)])
-    const g = found.rows.find((r) => r.original === k.original && r.replacement === k.replacement)
-    const editKind = EDIT_KIND_OF[k.kind as keyof typeof EDIT_KIND_OF]
-    const own = panel[0]
+    const [used, panel, g] = await Promise.all([usedBy(k), panelRowsFor(k.kind, k.original), group(k)])
+    const editKind = EDIT_KIND_OF[k.kind]
+    const own = panel.find((r) => r.original === k.original)
     const back = query(k)
     return (
         <>
@@ -121,8 +121,8 @@ async function Detail({ k, canEdit }: { k: Key; canEdit: boolean }) {
                     <h3 className="text-[13px] font-semibold">Change this mapping (the next conversion uses it)</h3>
                     <Edit back={back} init={{
                         scope: own?.scope ?? "game", game: own?.game || (used[0] ? gameOf(used[0].pack) : ""), map: own?.map ?? "", kind: editKind, original: k.original,
-                        matching: own?.matching ?? "exact", replacement: own?.replacement ?? k.replacement, licence: own?.licence ?? g?.licence ?? "", source: own?.source ?? g?.source ?? "",
-                        url: own?.url ?? g?.url ?? "", author: own?.author ?? g?.author ?? "", note: own?.note ?? "",
+                        matching: own?.matching ?? "exact", replacement: own?.replacement ?? (editKind === "class" ? g?.treatment ?? "" : k.replacement), licence: own?.licence ?? g?.licence ?? "", source: own?.source ?? g?.source ?? "",
+                        url: own?.url ?? g?.url ?? "", author: own?.author ?? g?.author ?? "", note: own?.note ?? "", tint: tintOf(own?.data),
                     }} />
                 </section>
             )}
@@ -154,7 +154,7 @@ function PanelRows({ rows, canEdit, back }: { rows: PanelRow[]; canEdit: boolean
                 {rows.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2">
                         <span className="break-all">{r.kind} {r.original} to {r.replacement || "(free)"}</span>
-                        <span className="text-muted">{r.scope} {r.game} {r.map}, {r.licence} {r.updatedBy && `by ${r.updatedBy}`}</span>
+                        <span className="text-muted">{!r.enabled && "off, "}{r.matching === "pattern" && "pattern, "}{r.scope} {r.game} {r.map}{r.licence && `, ${r.licence}`} {r.updatedBy && `by ${r.updatedBy}`}</span>
                         {canEdit && <form method="post" action="/api/tools/map-mappings"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={back} /><button className="btn">Delete</button></form>}
                     </li>
                 ))}
@@ -175,7 +175,7 @@ function Edit({ init, back }: { init: Partial<Record<string, string>>; back: str
             {pick("kind", "Kind", EDIT_KINDS)}
             {text("original", "Original")}
             {pick("matching", "Matching", ["exact", "pattern"])}
-            {text("replacement", "Replacement")}
+            {text("replacement", "Replacement (for a class: its treatment)")}
             {pick("licence", "Licence", ["", ...LICENCES])}
             {text("tint", "Tint, textures only (#rrggbb)")}
             {text("source", "Source")}

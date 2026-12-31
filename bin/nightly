@@ -57,6 +57,9 @@ case $cmd in
     assets|rsi)
         # scan/refresh walk every pack and run the audit tool: minutes, not seconds. Still bounded.
         case ${2:-} in scan|refresh|ingest|snapshot|scan-ingest|originals-ingest) limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;; esac ;;
+    map-mappings)
+        # a bundle is gigabytes of sounds and models.
+        limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;;
     station)
         # job inputs and results can be large files.
         for a in "$@"; do case $a in --) break ;; --files-stdin | --stream) limit=${NIGHTLY_LONG_TIMEOUT:-3600} ;; esac; done ;;

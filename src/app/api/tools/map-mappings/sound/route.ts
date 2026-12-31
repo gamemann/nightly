@@ -15,5 +15,5 @@ export async function GET(req: Request) {
     const p = new URL(req.url).searchParams
     const file = soundFile(dataDir(), p.get("side") ?? "", p.get("name") ?? "")
     if (!file) return new Response("not found", { status: 404 })
-    return new Response(await readFile(file), { headers: { "Content-Type": MIME[path.extname(file)] ?? "application/octet-stream", "Cache-Control": "private, max-age=300" } })
+    return new Response(await readFile(file), { headers: { "Content-Type": MIME[path.extname(file)] ?? "application/octet-stream", "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" } })
 }
