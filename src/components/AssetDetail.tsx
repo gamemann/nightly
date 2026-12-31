@@ -19,7 +19,7 @@ const listHref = (tab: string, f: Record<string, string>) => tab === "maps" ? `/
 /** One attachment link seen from either end: `other` is the asset at the far end; pos (m), rot (degrees) and scale are in the weapon's model space. */
 export type AttachLink = { slot: string; pos: number[]; rot: number[]; scale: number[]; node: string; meta: Record<string, unknown>; other: { id: number; pack: string; weaponId: string; tris: number; hasModel: boolean } }
 export type DetailData = {
-    attachments: AttachLink[]; fits: AttachLink[]; ratings: Rating[]
+    attachments: AttachLink[]; fits: AttachLink[]; ratings: Rating[]; viewerId: number
     id: number; pack: string; game: string; weaponId: string; display: string; kind: string; tab: string; source: string; score: number; pass: boolean; verdict: string; auditedAt: string; hasModel: boolean
     data: {
         source_commit?: string; last_changed?: string
@@ -27,6 +27,8 @@ export type DetailData = {
         textures?: { name: string; w: number; h: number; format: string; bytes: number; maps?: string[]; pot?: boolean; embedded?: boolean }[]
         animations?: { name: string; length: number; tracks: number; flags?: string[]; mag_displacement?: number | null }[]
         sounds?: { name: string; len: number; rate: number; bytes: number; channels?: number; format?: string; event?: string; game?: string; kind?: string; synth?: string; file?: string; max_distance?: number; concurrent?: number; source?: string }[]
+        /** set when the clips or sounds are another weapon's (lib/assets-inherit.mjs): "pack/weaponId" */
+        inherited?: { anim?: string; sounds?: string }
         compare?: { status: string; pack?: string; weapon_id?: string; diff?: string[] }
         flags?: { code: string; severity: string; msg: string }[]
         map?: { original?: { source?: string; game?: string; tris?: number; surfaces?: number; error?: string; none?: string; materials?: number; textured?: number; noTexture?: string[]; noTextureCount?: number; models?: number; placements?: number; placementsDrawn?: number; missingModels?: string[]; missingModelCount?: number }; layout: string; tris: number; surfaces: number; materials: number; textured: number; untextured: number; untexturedTris: number; missingTextures: string[]; missingTextureCount: number; mappedMaterials?: number; props?: number; propsPlaced?: number; propsMissing?: number; missingModels?: string[]; textureMb?: number; textureMax?: number; spawns: number; hulls: number; triggers: number; chunks: number; bounds?: { min: number[]; max: number[] } | null }
@@ -38,6 +40,7 @@ const fileUrl = (id: number, kind: string, i: number) => `/api/assets/file/${id}
 const mediaUrl = (key: string, file: string) => `/reviewmedia/${encodeURIComponent(key)}/${file.split("/").map(encodeURIComponent).join("/")}`
 
 const nameOf = (id: string) => id.split("__").pop()!.replace(/^att_/, "").replace(/_/g, " ")
+const Inherited = ({ from }: { from?: string }) => from ? <div className="mb-2 text-[12px] text-dim">Inherited from <span className="font-mono">{from}</span></div> : null
 const fmt = (v: number[]) => v.map((n) => n.toFixed(3)).join(", ")
 
 /** Attach any compatible attachment live: one per mount slot, several slots at once. The viewer parents each glb at the stored transform. */
@@ -82,13 +85,21 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 const Stat = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="rounded-md bg-panel px-2.5 py-1.5"><div className="text-[10.5px] uppercase tracking-wide text-muted">{k}</div><div className="text-[13px] tabular-nums">{v}</div></div>
 
-function Waveform({ src }: { src: string }) {
+/** Waveform and player; a recording that is only on the audit host says so instead of showing a dead player. */
+function SoundPlayer({ src }: { src: string }) {
+    const [gone, setGone] = useState(false)
+    if (gone) return <div className="text-[12px] text-muted">The file is on the audit host, not on this panel: it cannot be played here.</div>
+    return <><Waveform src={src} onMissing={() => setGone(true)} /><audio controls preload="none" src={src} onError={() => setGone(true)} className="mt-1 h-8 w-full" /></>
+}
+function Waveform({ src, onMissing }: { src: string; onMissing: () => void }) {
     const c = useRef<HTMLCanvasElement>(null)
     useEffect(() => {
         let dead = false
         void (async () => {
             try {
-                const buf = await (await fetch(src)).arrayBuffer()
+                const res = await fetch(src)
+                if (res.status === 404) { if (!dead) onMissing(); return }
+                const buf = await res.arrayBuffer()
                 const ac = new AudioContext()
                 const a = await ac.decodeAudioData(buf)
                 void ac.close()
@@ -106,6 +117,7 @@ function Waveform({ src }: { src: string }) {
             } catch { /* undecodable: the player still works */ }
         })()
         return () => { dead = true }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [src])
     return <canvas ref={c} width={600} height={56} className="h-14 w-full rounded bg-panel" />
 }
@@ -151,7 +163,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
                 {x.last_changed && <span className="text-muted">changed {x.last_changed}</span>}
                 <nav className="ml-auto flex gap-3 text-sky-300"><a href="#model">Model</a><a href="#textures">Textures</a><a href="#animations">Animations</a><a href="#sounds">Sounds</a></nav>
             </div>
-            <AssetRating id={d.id} ratings={d.ratings} />
+            <AssetRating id={d.id} ratings={d.ratings} viewerId={d.viewerId} />
             {!!flags.length && <div className="mt-2 flex flex-wrap gap-1.5">{flags.map((f) => <span key={f.code} title={f.msg} className={`rounded px-1.5 py-0.5 text-[11px] ${sevCls(f.severity)}`}>{f.code}: {f.msg}</span>)}</div>}
 
             {x.map && (
@@ -210,6 +222,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
             </Section>
 
             <Section id="animations" title={`Animations (${(x.animations ?? []).length})`}>
+                <Inherited from={x.inherited?.anim} />
                 {(x.animations ?? []).length ? (
                     <table className="w-full text-[12.5px]"><thead><tr className="border-b border-line text-left text-dim"><th className="px-2 py-1 font-medium">Clip</th><th className="px-2 py-1 font-medium">Length</th><th className="px-2 py-1 font-medium">Tracks</th><th className="px-2 py-1 font-medium">Mag travel</th><th className="px-2 py-1 font-medium">Flags</th></tr></thead>
                         <tbody>{x.animations!.map((a) => {
@@ -234,6 +247,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
             )}
 
             <Section id="sounds" title={`Sounds (${(x.sounds ?? []).length})`}>
+                <Inherited from={x.inherited?.sounds} />
                 {(x.sounds ?? []).length ? (
                     <div className="space-y-2">{x.sounds!.map((s, i) => (
                         s.event ? (
@@ -244,8 +258,7 @@ export function AssetDetail({ d, reviews }: { d: DetailData; reviews: ReviewHit[
                         </div>) :
                         <div key={i} className="rounded-lg border border-line bg-panel/40 p-2">
                             <div className="mb-1 flex flex-wrap items-baseline gap-x-3 text-[12px]"><span className="font-medium">{s.name}</span><span className="tabular-nums text-dim">{(s.len ?? 0).toFixed(2)} s, {s.rate} Hz{s.channels ? `, ${s.channels} ch` : ""}, {kb(s.bytes)}</span></div>
-                            <Waveform src={fileUrl(d.id, "snd", i)} />
-                            <audio controls preload="none" src={fileUrl(d.id, "snd", i)} className="mt-1 h-8 w-full" />
+                            <SoundPlayer src={fileUrl(d.id, "snd", i)} />
                         </div>))}</div>
                 ) : <div className="text-[12px] text-muted">No sounds matched to this asset.</div>}
                 <ReviewMedia reviews={reviews} slots={["audio"]} />

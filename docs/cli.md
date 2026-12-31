@@ -130,7 +130,7 @@ assets verdict ID|pack/asset --file verdict.json | --state good|wrong|clear [--n
 assets verdicts sync                     pull the newest review-item verdicts (nightly review verdict) into the asset rows
 assets show <id|pack/weapon_id|weapon_id> [--json]     model, textures, animations, sounds, flags, score
 rsi ingest <audit.json|-> --tier T [--last]   one tier of an audit run made on another host (job rsi-audit.sh); --last ingests the rows and files the fix items
-assets snapshot <file|->                      store the root snapshots scripts/assets-snapshot.mjs made on the audit host (body rules, licences, icons); the panel has no checkouts
+assets snapshot <file|->                      store the root snapshots scripts/assets-snapshot.mjs made on the audit host (body rules, licences, icons, weapon sounds); the panel has no checkouts
 assets refresh                                run rsi_asset_audit.py for every texture tier (setting rsiTiers), ingest and sync findings (tick does this every rsiRefreshHours)
 rsi board [--domain D --code C --pack P --tier T --limit N] [--assets|--flat]   the RSI board grouped by root cause (domain, flag, pack) with asset counts; --assets lists the findings behind them; --flat = raw counts
 rsi reconcile [--dry-run]                     close findings whose asset, map or perf metric now passes or is gone (history kept)

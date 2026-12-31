@@ -21,9 +21,9 @@ export function RatingBadge({ rating }: { rating: number | null }) {
 }
 
 /** A 1-100 slider with an optional note; saving adds to the history below it. */
-export function AssetRating({ id, ratings }: { id: number; ratings: Rating[] }) {
+export function AssetRating({ id, ratings, viewerId }: { id: number; ratings: Rating[]; viewerId: number }) {
     const router = useRouter()
-    const [value, setValue] = useState(newest(ratings) ?? 50)
+    const [value, setValue] = useState(ratings.find((r) => r.userId === viewerId)?.rating ?? 50)
     const [note, setNote] = useState("")
     const rate = api.assets.rate.useMutation({ onSuccess: () => { setNote(""); router.refresh() } })
     return (

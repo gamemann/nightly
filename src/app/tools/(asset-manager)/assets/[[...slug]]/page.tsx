@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
+import { getViewer } from "~/server/auth"
 import { AssetDetail, type AttachLink, type DetailData, type ReviewHit } from "~/components/AssetDetail"
 import { AssetSources } from "~/components/AssetSources"
 import { AssetCoverage } from "~/components/AssetCoverage"
@@ -57,7 +58,7 @@ export default async function AssetsPage({ params, searchParams }: { params: Pro
     })
     const ratings = await db.assetRating.findMany({ where: { pack: row.pack, weaponId: row.weaponId }, orderBy: { id: "desc" }, select: { userId: true, userName: true, rating: true, note: true, at: true } })
     const d: DetailData = {
-        ratings,
+        ratings, viewerId: (await getViewer())?.id ?? 0,
         attachments: mine.map((l) => link(l, l.attachment)), fits: fits.map((l) => link(l, l.parent)),
         id: row.id, pack: row.pack, game: row.game, weaponId: row.weaponId, display: describe(row.pack, row.weaponId).name, kind: row.kind, tab: kindRow?.tab ?? "", source: row.source, score: row.score, pass: row.pass === 1, verdict: row.verdict, auditedAt: row.auditedAt,
         hasModel: !!files?.glb, data: data as DetailData["data"],
