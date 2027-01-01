@@ -82,6 +82,14 @@ Built for Godot game work, and optional: a workspace without games can ignore th
 | ![Converter](docs/screenshots/map-converter.png) Map converter | ![RSI](docs/screenshots/rsi.png) RSI findings |
 | ![Performance](docs/screenshots/perf.png) Performance budgets | ![Crashes](docs/screenshots/crashes.png) Crashes |
 
+Map mappings (Maps > Mappings): what every converted map replaced with what. Original game art is blurred here on purpose.
+
+| Models | Textures |
+| --- | --- |
+| ![Model mappings, original and replacement](docs/screenshots/map-mappings.png) | ![Texture mappings, original and replacement](docs/screenshots/map-mapping-textures.png) |
+
+![One mapping: both models side by side and the maps using it](docs/screenshots/map-mapping-detail.png)
+
 The panel is built around a loop we call RSI (recursive self-improvement): **find, fix, remeasure**. An audit or benchmark records a problem as a finding, a fix goes into the queue for an agent, and the finding closes only when a later measurement shows it is gone.
 
 ## How it fits together
