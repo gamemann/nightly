@@ -207,7 +207,7 @@ pre {
     gap: 24px;
     flex-wrap: wrap;
     border-bottom: 1px solid var(--color-line);
-    margin: 16px 0 22px;
+    margin-block: 16px 22px;
 }
 .workspace :where(.panel-tabs) a {
     display: inline-flex;
